@@ -2,7 +2,7 @@ import About from "./About";
 import Service from "./Service";
 import Contact from "./Contact";
 import Navbar from "./Navbar";
-
+import API from "../api/axios"; // Apne axios file ka correct path use karo
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -20,6 +20,8 @@ const images = [
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSCzVtC-s6VtZo4qTJUt0_8UFV-E7LtBadFH1kMaig7cA&s=10",
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS4t0SwrCvs1W3MP4nxWBbDTlmww45gF3zyc3zP_8_c6Q&s=10",
 ];
+
+
 
 function Home() {
   const [current, setCurrent] = useState<number>(0);
@@ -56,29 +58,25 @@ function Home() {
     if (token) {
       setLoading(true);
 
-      fetch("/Products", {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      })
-        .then((res) => res.json())
-        .then((data: ProductType[]) => {
-          setUserProducts(data);
-          setLoading(false);
+      API.get<ProductType[]>("/Products")
+        .then((res) => {
+          setUserProducts(res.data);
         })
         .catch((err) => {
           console.error(
             "Error fetching personalized products:",
             err
           );
+        })
+        .finally(() => {
           setLoading(false);
         });
     } else {
       setUserProducts([]);
     }
   }, [token]);
+
+
 
   return (
     <div className="min-h-screen bg-white">
