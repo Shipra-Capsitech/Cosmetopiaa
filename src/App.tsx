@@ -25,6 +25,7 @@ import Checkout from "./component/checkout";
 
 import { AuthProvider } from "./context/AuthContext";
 import   ProtectedRoute from "./component/ProtectedRoute";
+import OtpVerification from "./component/OtpVerification";
 
 function App() {
   return (
@@ -39,6 +40,7 @@ function App() {
           <Route path="/About" element={<About />} />
           <Route path="/Service" element={<Service />} />
           <Route path="/Contact" element={<Contact />} />
+          <Route path="/OtpVerification" element={<OtpVerification />} />
 
           {/* PUBLIC PRODUCT CATEGORIES */}
           <Route path="/Lips" element={<Lips />} />

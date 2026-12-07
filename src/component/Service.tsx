@@ -8,10 +8,12 @@ import {
   BadgeCheck,
   CreditCard,
 } from "lucide-react";
+import Navbar from "./Navbar";
 
 function Service() {
   return (
     <section className="w-full bg-white">
+      
 
       {/* ================= SERVICE SECTION ================= */}
       <div className="w-full max-w-7xl mx-auto px-6 py-16">

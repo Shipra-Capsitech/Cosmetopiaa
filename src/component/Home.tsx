@@ -2,7 +2,7 @@ import About from "./About";
 import Service from "./Service";
 import Contact from "./Contact";
 import Navbar from "./Navbar";
-import API from "../api/axios"; // Apne axios file ka correct path use karo
+import API from "../api/axios"; 
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -19,10 +19,9 @@ const images = [
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRQv3A32uZO9-wWiZaTEmjzsRIVW24FRNJZyVc-0photA&s=10",
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSCzVtC-s6VtZo4qTJUt0_8UFV-E7LtBadFH1kMaig7cA&s=10",
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS4t0SwrCvs1W3MP4nxWBbDTlmww45gF3zyc3zP_8_c6Q&s=10",
+  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXF3c2vWoydIkyslRxfdHzLELmaXqWP9C6Tn9zu6bnBg&s=10",
+  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7WEkPyXFS-VhJJM-nTJygJVX125muGFFdslV23xb65Q&s=10"
 ];
-
-
-
 function Home() {
   const [current, setCurrent] = useState<number>(0);
 
@@ -99,12 +98,6 @@ function Home() {
               from your profile feed.
             </p>
           </div>
-
-          <section className="mb-14">
-            <h2 className="text-xl md:text-2xl font-semibold text-gray-800 mb-6">
-              Your Personalized Feed
-            </h2>
-
             {loading ? (
               <div className="text-center py-10 text-gray-500">
                 Fetching data from backend server...
@@ -141,7 +134,7 @@ function Home() {
                 No items matching your profile preferences were found.
               </div>
             )}
-          </section>
+        
         </main>
       ) : (
         <section className="w-full max-w-7xl mx-auto px-6 mt-10">
@@ -151,7 +144,7 @@ function Home() {
             <img
               src={images[current]}
               alt={`Slide ${current + 1}`}
-              className="w-full h-full object-cover"
+              className="w-290 h-110 object-contain"
             />
 
             <button

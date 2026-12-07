@@ -59,7 +59,7 @@ function Contact() {
                 />
 
                 <button className="font-semibold text-sm text-[#e84c9b]">
-                  SUBSCRIBE
+                  <a href="/login">SUBSCRIBE</a>
                 </button>
 
               </div>

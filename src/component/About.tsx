@@ -1,3 +1,5 @@
+import Navbar from "./Navbar";
+
 const categories = [
   {
     id: 1,
