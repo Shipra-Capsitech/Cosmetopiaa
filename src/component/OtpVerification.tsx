@@ -1,10 +1,7 @@
+import { useState } from "react";
+import API from "../api/axios";
 
-import React, { useState } from "react";
-import axios from "axios";
-
-const API_URL = "http://localhost:5237/api/Otp";
-
-const OtpVerification: React.FC = () => {
+function OtpVerification()  {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");
 
@@ -28,8 +25,8 @@ const OtpVerification: React.FC = () => {
         try {
             setLoading(true);
 
-            const response = await axios.post(
-                `${API_URL}/send`,
+            const response = await API.post(
+                "/Otp/send",
                 {
                     email: email.trim()
                 }
@@ -37,7 +34,9 @@ const OtpVerification: React.FC = () => {
 
             setOtpSent(true);
             setOtp("");
-            setMessage(response.data.message);
+            setMessage(
+                response.data.message || "OTP sent successfully"
+            );
 
         } catch (err: any) {
             setError(
@@ -67,8 +66,8 @@ const OtpVerification: React.FC = () => {
         try {
             setLoading(true);
 
-            const response = await axios.post(
-                `${API_URL}/verify`,
+            const response = await API.post(
+                "/Otp/verify",
                 {
                     email: email.trim(),
                     otp: otp.trim()
@@ -76,7 +75,9 @@ const OtpVerification: React.FC = () => {
             );
 
             setVerified(true);
-            setMessage(response.data.message);
+            setMessage(
+                response.data.message || "Email verified successfully"
+            );
 
         } catch (err: any) {
             setError(
@@ -139,7 +140,7 @@ const OtpVerification: React.FC = () => {
 
                 </div>
 
-                {/* SEND OTP BUTTON */}
+                {/* SEND / RESEND OTP BUTTON */}
                 {!verified && (
                     <button
                         type="button"
