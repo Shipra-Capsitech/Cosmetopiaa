@@ -11,6 +11,10 @@ interface LoginResponse {
   email: string;
 }
 
+interface ApiResponse {
+  result: LoginResponse;
+}
+
 function Login() {
   const navigate = useNavigate();
 
@@ -29,7 +33,7 @@ function Login() {
     setLoading(true);
 
     try {
-      const response = await API.post<LoginResponse>("/auth/login", {
+      const response = await API.post<ApiResponse>("/auth/login", {
         email: email.trim().toLowerCase(),
         password: password,
       });
