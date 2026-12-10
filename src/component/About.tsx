@@ -86,43 +86,7 @@ function About() {
         </div>
       </section>
 
-      {/* OUR PRODUCTS */}
-      <section className="py-10">
-        <div className="w-full max-w-7xl mx-auto px-6">
-
-          <h1 className="font-bold text-3xl text-[#2B007B] mb-8">
-            Our Products
-          </h1>
-
-          <div className="flex flex-wrap justify-center gap-6">
-
-            {categories.map((category) => (
-              <a
-                href={category.link}
-                key={category.id}
-                className="w-36 h-40 rounded-2xl bg-gradient-to-b from-[#eadcf4] to-[#f8f8ed] p-3 overflow-hidden hover:shadow-md transition duration-300 cursor-pointer block"
-              >
-
-                <div className="w-full h-8 bg-white rounded-lg flex items-center justify-center mb-2">
-                  <h2 className="text-sm font-medium text-black">
-                    {category.name}
-                  </h2>
-                </div>
-
-                <div className="h-28 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={category.image}
-                    alt={category.name}
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-
-              </a>
-            ))}
-
-          </div>
-        </div>
-      </section>
+ 
 
       {/* WHY CHOOSE US */}
       <section className="bg-gray-50 py-14">

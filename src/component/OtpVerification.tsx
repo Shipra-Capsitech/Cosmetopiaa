@@ -25,11 +25,8 @@ function OtpVerification()  {
         try {
             setLoading(true);
 
-            const response = await API.post(
-                "/Otp/send",
-                {
-                    email: email.trim()
-                }
+            const response = await API.post("/Otp/send",
+                {email: email.trim()}
             );
 
             setOtpSent(true);
@@ -229,7 +226,7 @@ function OtpVerification()  {
                 )}
 
                 <p className="text-center text-gray-400 text-sm mt-8">
-                    © 2026 Cosmetopia. All rights reserved.
+                     2026 Cosmetopia. All rights reserved.
                 </p>
 
             </div>
