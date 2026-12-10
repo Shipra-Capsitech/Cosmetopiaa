@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
@@ -10,7 +9,6 @@ interface LoginResponse {
   id: string;
   name: string;
   email: string;
-  
 }
 
 function Login() {
@@ -24,33 +22,30 @@ function Login() {
   // ============================
   // LOGIN FUNCTION
   // ============================
-  const handleLogin = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
+  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
     setLoading(true);
 
     try {
-      const response = await API.post<LoginResponse>(
-        "/auth/login",
-        {
-          email: email.trim().toLowerCase(),
-          password: password,
-        }
-      );
+      const response = await API.post<LoginResponse>("/auth/login", {
+        email: email.trim().toLowerCase(),
+        password: password,
+      });
 
-      const data = response.data;
+      const data = response.data.result;
 
       console.log("Login successful");
+      console.log("Login Response Data:", data);
+      console.log("User Role:", data?.role);
+      console.log("User ID:", data?.id);
 
       // VALIDATE RESPONSE
-      if ( !data.role || !data.id) {
+      if (!data?.role || !data?.id) {
         setError("Invalid login response");
         return;
       }
-
       const role = data.role.toLowerCase();
 
       if (role !== "admin" && role !== "user") {
@@ -75,7 +70,6 @@ function Login() {
       } else {
         navigate("/user", { replace: true });
       }
-
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         console.error("Login Status:", err.response?.status);
@@ -90,10 +84,7 @@ function Login() {
         } else if (!err.response) {
           setError("Cannot connect to backend server");
         } else {
-          setError(
-            err.response?.data?.message ||
-            "Unable to login"
-          );
+          setError(err.response?.data?.message || "Unable to login");
         }
       } else {
         setError("Something went wrong");
@@ -106,15 +97,12 @@ function Login() {
   return (
     <div className="min-h-screen bg-[#fff5f9] flex items-center justify-center">
       <div className="w-[405px] bg-white rounded-2xl shadow-xl px-8 py-9">
-
         {/* LOGO */}
         <h1 className="text-3xl font-bold italic text-[#f84ea0] text-center">
           Cosmetopia
         </h1>
 
-        <p className="text-gray-500 text-sm text-center mt-2">
-          Welcome back!
-        </p>
+        <p className="text-gray-500 text-sm text-center mt-2">Welcome back!</p>
 
         {/* TITLE */}
         <h2 className="text-xl font-semibold text-center mt-9 mb-6 text-gray-900">
@@ -123,14 +111,11 @@ function Login() {
 
         {/* ERROR */}
         {error && (
-          <p className="text-red-500 text-center text-sm mb-4">
-            {error}
-          </p>
+          <p className="text-red-500 text-center text-sm mb-4">{error}</p>
         )}
 
         {/* LOGIN FORM */}
         <form onSubmit={handleLogin}>
-
           {/* EMAIL */}
           <input
             type="email"
@@ -159,20 +144,15 @@ function Login() {
           >
             {loading ? "Logging in..." : "Login"}
           </button>
-
         </form>
 
         {/* REGISTER LINK */}
         <p className="text-center text-sm text-gray-500 mt-6">
           Don't have an account?{" "}
-          <Link
-            to="/Register"
-            className="text-[#f84ea0] font-semibold"
-          >
+          <Link to="/Register" className="text-[#f84ea0] font-semibold">
             Register
           </Link>
         </p>
-
       </div>
     </div>
   );
