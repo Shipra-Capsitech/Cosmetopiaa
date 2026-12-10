@@ -5,7 +5,6 @@ import axios from "axios";
 import API from "../api/axios";
 
 interface LoginResponse {
-  token: string;
   role: string;
   id: string;
   name: string;
@@ -46,10 +45,10 @@ function Login() {
       console.log("Login successful");
 
       // VALIDATE RESPONSE
-      if (!data.token || !data.role || !data.id) {
-        setError("Invalid login response");
+        if (!data.id || !data.email ) {
+        setError("Invalid user response");
         return;
-      }
+    }
 
       const role = data.role.toLowerCase();
 
@@ -61,7 +60,7 @@ function Login() {
       // ============================
       // SAVE LOGIN DATA
       // ============================
-      localStorage.setItem("token", data.token);
+
       localStorage.setItem("role", data.role);
       localStorage.setItem("userId", data.id);
       localStorage.setItem("userName", data.name);
