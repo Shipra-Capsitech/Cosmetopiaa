@@ -130,8 +130,8 @@ function Home() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-10 text-gray-400">
-                No items matching your profile preferences were found.
+              <div>
+               
               </div>
             )}
         

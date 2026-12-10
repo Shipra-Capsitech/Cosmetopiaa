@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import API from "../api/axios";
 import { Link } from "react-router-dom";
@@ -15,14 +16,46 @@ interface Product {
   left?: number;
 }
 
+type SortOption =
+  | "featured"
+  | "relevant"
+  | "az"
+  | "za"
+  | "price-asc"
+  | "price-desc";
+
 function Eyes() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ==========================
-  // GET FRAGRANCE PRODUCTS
-  // ==========================
+  // SEARCH, FILTER AND SORT STATES
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [maxPrice, setMaxPrice] = useState<number>(5000);
+  const [sortBy, setSortBy] = useState<SortOption>("featured");
+
+  // SORT OPTIONS
+  const sortOptions: { label: string; value: SortOption }[] = [
+    { label: "Featured", value: "featured" },
+    { label: "Most relevant", value: "relevant" },
+    { label: "Alphabetically, A-Z", value: "az" },
+    { label: "Alphabetically, Z-A", value: "za" },
+    { label: "Price, low to high", value: "price-asc" },
+    { label: "Price, high to low", value: "price-desc" },
+  ];
+
+  // GET SELECTED SORT LABEL
+  const getSortLabel = () => {
+    return (
+      sortOptions.find((option) => option.value === sortBy)?.label ||
+      "Featured"
+    );
+  };
+
+  // FETCH EYES PRODUCTS
   useEffect(() => {
     const fetchProducts = async () => {
       try {
@@ -31,29 +64,29 @@ function Eyes() {
 
         const response = await API.get<Product[]>("/Product");
 
-   const eyesProducts = response.data.filter((product) =>
-  [
-    "eyes",
-    "eyeshadow",
-    "eyeshadow palette",
-    "eyeliner",
-    "kajal",
-    "mascara",
-    "eye pencil",
-    "kohl pencil",
-    "eyebrow pencil",
-    "eyebrow gel",
-    "false eyelashes",
-    "lash primer",
-    "eye glitter",
-    "eye makeup",
-  ].includes(product.category.trim().toLowerCase())
-);
+        const eyesProducts = response.data.filter((product) =>
+          [
+            "eyes",
+            "eyeshadow",
+            "eyeshadow palette",
+            "eyeliner",
+            "kajal",
+            "mascara",
+            "eye pencil",
+            "kohl pencil",
+            "eyebrow pencil",
+            "eyebrow gel",
+            "false eyelashes",
+            "lash primer",
+            "eye glitter",
+            "eye makeup",
+          ].includes(product.category.trim().toLowerCase())
+        );
 
-setProducts(eyesProducts);
+        setProducts(eyesProducts);
       } catch (error) {
         console.error("Error fetching products:", error);
-        setError("Failed to load fragrance products");
+        setError("Failed to load eyes products");
       } finally {
         setLoading(false);
       }
@@ -62,9 +95,64 @@ setProducts(eyesProducts);
     fetchProducts();
   }, []);
 
-  // ==========================
+  // FILTER AND SORT LOGIC
+  const filterProducts = products
+    .filter((product) => {
+      // SEARCH FILTER
+      const matchesSearch = product.name
+        .toLowerCase()
+        .includes(searchQuery.trim().toLowerCase());
+
+      // STOCK FILTER
+      const matchesStock =
+        !inStockOnly ||
+        (product.stock !== false && (product.left ?? 0) > 0);
+
+      // PRICE FILTER
+      const matchesPrice = product.price <= maxPrice;
+
+      return matchesSearch && matchesStock && matchesPrice;
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        // ORIGINAL API ORDER
+        case "featured":
+          return 0;
+
+        // MOST RELEVANT
+        case "relevant": {
+          const query = searchQuery.trim().toLowerCase();
+
+          if (!query) return 0;
+
+          const aStarts = a.name.toLowerCase().startsWith(query);
+          const bStarts = b.name.toLowerCase().startsWith(query);
+
+          return Number(bStarts) - Number(aStarts);
+        }
+
+        // A-Z
+        case "az":
+          return a.name.localeCompare(b.name);
+
+        // Z-A
+        case "za":
+          return b.name.localeCompare(a.name);
+
+        // LOW TO HIGH
+        case "price-asc":
+          return a.price - b.price;
+
+        // HIGH TO LOW
+        case "price-desc":
+          return b.price - a.price;
+
+        default:
+          return 0;
+      }
+    });
+
   // ADD TO CART
-  // ==========================
   const handleAddToCart = (product: Product) => {
     try {
       const existingCart: CartItem[] = getCart();
@@ -98,18 +186,17 @@ setProducts(eyesProducts);
         updatedCart = [...existingCart, newItem];
       }
 
-      // SAVE CART
       saveCart(updatedCart);
-
-    message.success("Product added to cart sucesfully")
+      message.success("Product added to cart successfully");
     } catch (error) {
       console.error("Cart Error:", error);
-    message.error("Failed to add product");
+      message.error("Failed to add product");
     }
   };
 
   return (
     <div className="min-h-screen bg-white text-black">
+
       {/* OFFER BAR */}
       <div className="h-[52px] bg-[#111111] flex items-center justify-center">
         <p className="text-white text-sm font-semibold">
@@ -133,26 +220,138 @@ setProducts(eyesProducts);
 
       {/* MAIN */}
       <main className="w-[1000px] mx-auto">
+
+        {/* PAGE HEADING */}
         <section className="pt-[12px]">
           <h2 className="text-[31px] font-bold text-[#360099]">
             Eyes
           </h2>
 
           <p className="text-[13px] text-gray-700 mt-1">
-            {products.length} Products
+            {filterProducts.length} Products
           </p>
         </section>
 
-        {/* FILTER AND SORT */}
-        <div className="mt-[49px] mb-[27px] flex justify-between">
-          <button className="text-[15px] font-medium">
-            ⚙ Filter
+        {/* SEARCH BAR */}
+        <div className="mt-6">
+          <input
+            type="text"
+            placeholder="Search eye products..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-[43px] border border-gray-300 rounded-md px-4 outline-none focus:border-pink-500"
+          />
+        </div>
+
+        {/* FILTER AND SORT BUTTONS */}
+        <div className="mt-[30px] mb-[20px] flex justify-between">
+
+          {/* FILTER BUTTON */}
+          <button
+            onClick={() => setShowFilterPanel(!showFilterPanel)}
+            className="text-[15px] font-medium"
+          >
+            ⚙ Filter {showFilterPanel ? "⌃" : "⌄"}
           </button>
 
-          <button className="text-[14px]">
-            Sort by: Featured ⌄
-          </button>
+          {/* SORT BUTTON */}
+          <div className="relative">
+            <button
+              onClick={() =>
+                setShowSortDropdown(!showSortDropdown)
+              }
+              className="text-[14px] border border-gray-300 px-4 py-2 rounded-md"
+            >
+              Sort by: {getSortLabel()} ⌄
+            </button>
+
+            {showSortDropdown && (
+              <div className="absolute right-0 top-full mt-2 w-[220px] bg-white border border-gray-200 shadow-lg z-20 rounded-md">
+
+                {sortOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => {
+                      setSortBy(option.value);
+                      setShowSortDropdown(false);
+                    }}
+                    className={`block w-full text-left px-4 py-3 text-[13px] hover:bg-pink-50 ${
+                      sortBy === option.value
+                        ? "text-pink-600 font-semibold"
+                        : "text-gray-700"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* FILTER PANEL */}
+        {showFilterPanel && (
+          <div className="border border-gray-200 rounded-md p-5 mb-6">
+
+            <h3 className="font-semibold text-[16px] mb-4">
+              Filter Products
+            </h3>
+
+            {/* STOCK FILTER */}
+            <div className="mb-5">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) =>
+                    setInStockOnly(e.target.checked)
+                  }
+                  className="accent-pink-500"
+                />
+                In stock only
+              </label>
+            </div>
+
+            {/* PRICE FILTER */}
+            <div>
+              <div className="flex justify-between mb-2">
+                <label className="text-sm font-medium">
+                  Maximum Price
+                </label>
+
+                <span className="text-sm font-semibold">
+                  ₹{maxPrice}
+                </span>
+              </div>
+
+              <input
+                type="range"
+                min="0"
+                max="5000"
+                step="100"
+                value={maxPrice}
+                onChange={(e) =>
+                  setMaxPrice(Number(e.target.value))
+                }
+                className="w-full accent-pink-500"
+              />
+            </div>
+
+            {/* RESET FILTERS */}
+            <button
+              onClick={() => {
+                setInStockOnly(false);
+                setMaxPrice(5000);
+                setSearchQuery("");
+              }}
+              className="text-sm text-pink-600 underline mt-4"
+            >
+              Clear Filters
+            </button>
+
+          </div>
+        )}
 
         {/* LOADING */}
         {loading && (
@@ -169,13 +368,15 @@ setProducts(eyesProducts);
         )}
 
         {/* PRODUCT GRID */}
-        {!loading && !error && (
+        {!loading && !error && filterProducts.length > 0 && (
           <div className="grid grid-cols-4 gap-[15px]">
-            {products.map((product) => (
+
+            {filterProducts.map((product) => (
               <div
                 key={product.id}
                 className="border border-gray-200 bg-white overflow-hidden"
               >
+
                 {/* PRODUCT IMAGE */}
                 <div className="h-[250px] bg-[#f5f5f5]">
                   <img
@@ -195,7 +396,7 @@ setProducts(eyesProducts);
                     ₹{product.price}
                   </p>
 
-                  {/* ADD TO CART BUTTON */}
+                  {/* ADD TO CART */}
                   <button
                     onClick={() => handleAddToCart(product)}
                     disabled={
@@ -211,23 +412,24 @@ setProducts(eyesProducts);
                       ? "OUT OF STOCK"
                       : "ADD TO CART"}
                   </button>
+
                 </div>
               </div>
             ))}
+
           </div>
         )}
 
         {/* NO PRODUCTS */}
-        {!loading && !error && products.length === 0 && (
-          <p className="text-center mt-10">
-            No Eyes products found
+        {!loading && !error && filterProducts.length === 0 && (
+          <p className="text-center mt-10 text-gray-500">
+            No Eyes products found.
           </p>
         )}
+
       </main>
     </div>
   );
 }
 
 export default Eyes;
-
-

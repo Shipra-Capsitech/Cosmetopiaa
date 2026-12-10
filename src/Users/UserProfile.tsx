@@ -33,9 +33,9 @@ function UserProfile() {
   const [updateLoading, setUpdateLoading] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string>("");
 
-  // ============================================================
+  
   // GET CURRENT USER
-  // ============================================================
+  
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -92,9 +92,9 @@ function UserProfile() {
     fetchUserProfile();
   }, [navigate]);
 
-  // ============================================================
+  
   // EDIT FORM CHANGE
-  // ============================================================
+  
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement>
@@ -107,9 +107,8 @@ function UserProfile() {
     }));
   };
 
-  // ============================================================
+  
   // UPDATE PROFILE
-  // ============================================================
 
   const handleProfileUpdate = async (e: FormEvent) => {
     e.preventDefault();
@@ -137,8 +136,6 @@ function UserProfile() {
     },
   }
 );
-
-
       // Update frontend profile immediately
       setProfile((prev) =>
         prev
@@ -179,20 +176,12 @@ function UserProfile() {
       setUpdateLoading(false);
     }
   };
-
-  // ============================================================
   // LOGOUT
-  // ============================================================
-
   const handleGlobalLogout = () => {
     localStorage.clear();
     window.location.href = "/login";
   };
-
-  // ============================================================
   // LOADING
-  // ============================================================
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-pink-50">
@@ -210,98 +199,45 @@ function UserProfile() {
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-pink-50/50 via-white to-pink-50/30 font-sans antialiased">
 
-      {/* ============================================================
-          SIDEBAR
-      ============================================================ */}
+      {/*SIDEBAR*/}
 
-      <aside className="w-64 bg-white border-r border-pink-100/60 shadow-[4px_0_24px_-10px_rgba(244,63,94,0.08)] p-6 flex flex-col justify-between">
+         <div className="w-64 bg-white min-h-screen p-6 shadow-md">
 
-        <div>
-          {/* LOGO */}
+        {/* LOGO */}
+        <Link to="/">
+          <h1 className="text-3xl font-bold italic text-pink-500">
+            Cosmetopia
+          </h1>
+        </Link>
 
-          <Link to="/" className="inline-block">
-            <h1 className="text-3xl text-pink-500 font-extrabold italic tracking-tight">
-              Cosmetopia
-            </h1>
+        {/* MENU */}
+        <div className="mt-10 space-y-3">
+
+          <Link
+            to="/user"
+            className="block bg-pink-500 text-white px-4 py-3 rounded-lg"
+          >
+            My Orders
           </Link>
 
-          {/* NAVIGATION */}
+          <Link
+            to="/UserProfile"
+            className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300"
+          >
+            Profile
+          </Link>
 
-          <nav className="mt-10 space-y-2">
+          <Link to ="/" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300">Products</Link>
 
-            <Link
-              to="/user"
-              className="flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600 font-medium hover:bg-pink-50 hover:text-pink-600 transition"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-                />
-              </svg>
-
-              <span>My Orders</span>
-            </Link>
-
-            {/* PROFILE ACTIVE */}
-
-            <span className="flex items-center space-x-3 px-4 py-3 rounded-xl bg-pink-500 text-white font-semibold shadow-md">
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                />
-              </svg>
-
-              <span>Profile</span>
-            </span>
-
-
-             <Link to ="/" className="block text-gray-600 px-4 py-3 rounded-lg hover:bg-pink-50">Products</Link>
-          </nav>
+         <Link to ="/login" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-red-500" > 
+          Logout 
+          
+          </Link>
         </div>
 
-        {/* LOGOUT */}
+      </div>
 
-        <button
-          onClick={handleGlobalLogout}
-          className="flex items-center space-x-3 w-full px-4 py-3 rounded-xl text-gray-500 font-medium hover:bg-red-50 hover:text-red-600 transition cursor-pointer"
-        >
-          <svg
-            className="w-5 h-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-            />
-          </svg>
-
-          <span>Logout</span>
-        </button>
-      </aside>
-
-      {/* ============================================================
-          MAIN
-      ============================================================ */}
+      {/*  MAIN */}
 
       <main className="flex-1 p-8 lg:p-12 max-w-5xl">
 
@@ -333,9 +269,7 @@ function UserProfile() {
           </div>
         )}
 
-        {/* ========================================================
-            PROFILE CARD
-        ======================================================== */}
+        {/* PROFILE CARD */}
 
         {profile && (
           <div className="bg-white rounded-2xl border border-pink-100 shadow-lg p-8 max-w-2xl">
@@ -381,9 +315,7 @@ function UserProfile() {
 
             </div>
 
-            {/* ====================================================
-                EDIT MODE
-            ==================================================== */}
+            {/* EDIT MODE */}
 
             {isEditing ? (
               <form onSubmit={handleProfileUpdate} className="space-y-5">
@@ -455,9 +387,7 @@ function UserProfile() {
               </form>
             ) : (
 
-              /* ==================================================
-                 VIEW MODE
-              ================================================== */
+              /*VIEW MODE */
 
               <div className="space-y-6">
 

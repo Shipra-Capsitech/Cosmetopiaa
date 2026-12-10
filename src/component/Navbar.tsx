@@ -1,8 +1,10 @@
+
 import { useEffect, useState } from "react";
 import { FaSearch } from "react-icons/fa";
 import { FaBagShopping } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
 import { Sidebar } from "primereact/sidebar";
+import API from "../api/axios";
 
 import {
   getCart,
@@ -11,15 +13,68 @@ import {
   type CartItem,
 } from "../utils/cart";
 
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  image?: string;
+  imageUrl?: string;
+}
+
 function Navbar() {
   const navigate = useNavigate();
 
   const token = localStorage.getItem("token");
-  const role  =  localStorage.getItem("role");
+  const role = localStorage.getItem("role");
 
   const [visible, setVisible] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
 
+  // SEARCH STATES
+  const [searchVisible, setSearchVisible] = useState(false);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // FETCH PRODUCTS
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+
+        const response = await API.get("/Product");
+
+        setProducts(
+          Array.isArray(response.data)
+            ? response.data
+            : response.data.products || []
+        );
+      } catch (error) {
+        console.error("Error fetching products:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  // FILTER PRODUCTS
+  const filteredProducts = products.filter((product) => {
+    const matchesSearch = product.name
+      ?.toLowerCase()
+      .includes(search.trim().toLowerCase());
+
+    const matchesCategory =
+      category === "All" ||
+      product.category?.toLowerCase() === category.toLowerCase();
+
+    return matchesSearch && matchesCategory;
+  });
+
+  // CART UPDATE
   useEffect(() => {
     const updateCart = () => {
       setCart(getCart());
@@ -79,6 +134,15 @@ function Navbar() {
     0
   );
 
+  // OPEN PRODUCT
+  const handleProductClick = (product: Product) => {
+    setSearchVisible(false);
+    setSearch("");
+
+    // Change this route if your project uses another product details route.
+    navigate(`/Product/${product.id}`);
+  };
+
   return (
     <>
       {/* NAVBAR */}
@@ -99,6 +163,7 @@ function Navbar() {
             {/* NAVIGATION */}
             <nav>
               <ul className="flex items-center gap-3 lg:gap-6 list-none text-xs">
+
                 <li>
                   <a href="/">HOME</a>
                 </li>
@@ -114,6 +179,7 @@ function Navbar() {
                 <li>
                   <a href="/Contact">CONTACT</a>
                 </li>
+
               </ul>
             </nav>
 
@@ -165,10 +231,13 @@ function Navbar() {
             {/* SEARCH AND CART */}
             <div className="flex items-center gap-4 text-gray-600">
 
-              <FaSearch
-                size={16}
+              <button
+                onClick={() => setSearchVisible(!searchVisible)}
                 className="cursor-pointer hover:text-pink-500 transition"
-              />
+                aria-label="Search products"
+              >
+                <FaSearch size={16} />
+              </button>
 
               <button
                 onClick={() => setVisible(true)}
@@ -189,20 +258,152 @@ function Navbar() {
         </div>
       </div>
 
+      {/* SEARCH BAR */}
+      {searchVisible && (
+        <div className="absolute top-[68px] left-0 w-full bg-white shadow-xl p-5 z-40">
+
+          <div className="max-w-3xl mx-auto">
+
+            {/* SEARCH INPUT */}
+            <div className="flex items-center border border-pink-300 rounded-lg px-4">
+
+              <FaSearch className="text-pink-500" />
+
+              <input
+                type="text"
+                placeholder="Search lipstick, mascara, foundation..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full px-3 py-3 outline-none"
+                autoFocus
+              />
+
+              {search && (
+                <button
+                  onClick={() => setSearch("")}
+                  className="text-gray-500 hover:text-pink-500"
+                >
+                  Clear
+                </button>
+              )}
+
+            </div>
+
+            {/* CATEGORY FILTER */}
+            <div className="flex flex-wrap gap-3 mt-4">
+
+              {[
+                "Face",
+                "Lips",
+                "Eyes",
+                "Hair",
+                "Fragrance",
+                "Everyday",
+              ].map((item) => (
+                <button
+                  key={item}
+                  onClick={() => setCategory(item)}
+                  className={`px-4 py-2 rounded-full text-sm transition ${
+                    category === item
+                      ? "bg-pink-500 text-white"
+                      : "bg-pink-50 text-pink-600 hover:bg-pink-100"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+
+            </div>
+
+            {/* SEARCH RESULTS */}
+            {search.trim() !== "" && (
+              <div className="mt-5 max-h-[350px] overflow-y-auto">
+
+                <h3 className="font-semibold text-gray-700 mb-3">
+                  Search Results ({filteredProducts.length})
+                </h3>
+
+                {loading ? (
+                  <p className="text-gray-500 py-4">
+                    Loading products....
+                  </p>
+                ) : filteredProducts.length === 0 ? (
+                  <p className="text-gray-500 py-4">
+                    No products found.
+                  </p>
+                ) : (
+                  filteredProducts.map((product) => (
+                    <div
+                      key={product.id}
+                      onClick={() => handleProductClick(product)}
+                      className="flex items-center gap-4 p-3 border-b hover:bg-pink-50 cursor-pointer transition"
+                    >
+
+                      <img
+                        src={
+                          product.imageUrl ||
+                          product.image ||
+                          "/placeholder.png"
+                        }
+                        alt={product.name}
+                        className="w-14 h-14 object-cover rounded-lg"
+                      />
+
+                      <div className="flex-1">
+
+                        <h4 className="font-semibold text-gray-800">
+                          {product.name}
+                        </h4>
+
+                        <p className="text-sm text-gray-500">
+                          {product.category}
+                        </p>
+
+                      </div>
+
+                      <p className="font-bold text-pink-500">
+                        ₹{product.price}
+                      </p>
+
+                    </div>
+                  ))
+                )}
+
+              </div>
+            )}
+
+            {/* CLOSE SEARCH */}
+            <button
+              onClick={() => {
+                setSearchVisible(false);
+                setSearch("");
+                setCategory("All");
+              }}
+              className="text-pink-500 text-sm mt-4 hover:underline"
+            >
+              Close Search
+            </button>
+
+          </div>
+        </div>
+      )}
+
       {/* CART DRAWER */}
       <Sidebar
         visible={visible}
         position="right"
         onHide={() => setVisible(false)}
-        className="!w-[420px]"
+        className="w-[420px]"
         header={
           <h2 className="text-xl font-bold text-pink-500">
             My Shopping Cart ({cartCount})
           </h2>
         }
       >
+
         {cart.length === 0 ? (
           <div className="flex flex-col items-center justify-center mt-20">
+
             <FaBagShopping
               size={55}
               className="text-pink-300 mb-4"
@@ -211,16 +412,19 @@ function Navbar() {
             <p className="text-gray-500 text-lg">
               Your cart is empty
             </p>
+
           </div>
         ) : (
           <div className="flex flex-col min-h-full">
 
             <div className="flex-1">
+
               {cart.map((item) => (
                 <div
                   key={item.id}
                   className="flex gap-4 border-b py-5"
                 >
+
                   <img
                     src={item.image}
                     alt={item.name}
@@ -267,16 +471,19 @@ function Navbar() {
                   </div>
                 </div>
               ))}
+
             </div>
 
             <div className="border-t pt-5 mt-5">
 
               <div className="flex justify-between text-xl font-bold mb-5">
+
                 <span>Total:</span>
 
                 <span className="text-pink-500">
                   ₹{totalPrice.toFixed(2)}
                 </span>
+
               </div>
 
               <button
@@ -292,6 +499,7 @@ function Navbar() {
             </div>
           </div>
         )}
+
       </Sidebar>
     </>
   );

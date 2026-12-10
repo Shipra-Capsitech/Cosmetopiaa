@@ -175,22 +175,18 @@ function User() {
 
           <Link
             to="/UserProfile"
-            className="block text-gray-600 px-4 py-3 rounded-lg hover:bg-pink-50"
+            className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300"
           >
             Profile
           </Link>
 
-          <Link to ="/" className="block text-gray-600 px-4 py-3 rounded-lg hover:bg-pink-50">Products</Link>
+          <Link to ="/" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300">Products</Link>
 
+         <Link to ="/login" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-red-500" > 
+          Logout 
+          
+          </Link>
         </div>
-
-        {/* LOGOUT */}
-        <button
-          onClick={logout}
-          className="mt-[500px] w-full text-left px-4 py-3 text-red-500 hover:bg-red-50 rounded-lg"
-        >
-          Logout
-        </button>
 
       </div>
 
@@ -318,8 +314,8 @@ function User() {
 
                     <img
                       src={
-                        item.imageUrl ||
-                        "https://placehold.co/100x100"
+                        item.imageUrl 
+                       
                       }
                       alt={item.productName}
                       className="w-16 h-16 object-cover rounded-lg"

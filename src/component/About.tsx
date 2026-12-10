@@ -1,5 +1,3 @@
-import Navbar from "./Navbar";
-
 const categories = [
   {
     id: 1,
@@ -48,24 +46,17 @@ const categories = [
 function About() {
   return (
     <div className="bg-white">
-
       {/* OUR PRODUCTS ARE */}
       <section className="py-14">
         <div className="w-full max-w-7xl mx-auto px-6">
-
           <h1 className="font-bold text-2xl md:text-3xl text-[#2B007B] mb-8">
             OUR PRODUCTS ARE
           </h1>
 
           <div className="flex flex-wrap justify-center gap-8">
-
             {categories.map((product) => (
-              <div
-                key={product.id}
-                className="w-36 sm:w-40 text-center"
-              >
+              <div key={product.id} className="w-36 sm:w-40 text-center">
                 <a href={product.link} className="block">
-
                   <div className="w-full h-36 sm:h-40 bg-pink-50 rounded-lg overflow-hidden flex items-center justify-center hover:shadow-lg transition-shadow">
                     <img
                       src={product.image}
@@ -77,33 +68,25 @@ function About() {
                   <h2 className="mt-3 text-base font-bold text-[#2B007B]">
                     {product.name}
                   </h2>
-
                 </a>
               </div>
             ))}
-
           </div>
         </div>
       </section>
 
- 
-
       {/* WHY CHOOSE US */}
       <section className="bg-gray-50 py-14">
         <div className="w-full max-w-7xl mx-auto px-6">
-
           <h2 className="text-2xl md:text-3xl font-bold text-center mb-10">
             Why Choose Cosmetopia?
           </h2>
 
           <div className="flex flex-wrap justify-center gap-8">
-
             <div className="w-64 text-center">
               <div className="text-4xl mb-4">💄</div>
 
-              <h3 className="font-bold text-lg mb-2">
-                Premium Products
-              </h3>
+              <h3 className="font-bold text-lg mb-2">Premium Products</h3>
 
               <p className="text-gray-600 text-sm">
                 Carefully selected beauty products for you.
@@ -113,9 +96,7 @@ function About() {
             <div className="w-64 text-center">
               <div className="text-4xl mb-4">🌸</div>
 
-              <h3 className="font-bold text-lg mb-2">
-                Natural Beauty
-              </h3>
+              <h3 className="font-bold text-lg mb-2">Natural Beauty</h3>
 
               <p className="text-gray-600 text-sm">
                 Products designed to enhance your natural beauty.
@@ -125,15 +106,12 @@ function About() {
             <div className="w-64 text-center">
               <div className="text-4xl mb-4">✨</div>
 
-              <h3 className="font-bold text-lg mb-2">
-                Quality You Trust
-              </h3>
+              <h3 className="font-bold text-lg mb-2">Quality You Trust</h3>
 
               <p className="text-gray-600 text-sm">
                 Beauty essentials with quality you can rely on.
               </p>
             </div>
-
           </div>
         </div>
       </section>
@@ -141,28 +119,19 @@ function About() {
       {/* OFFER BANNER */}
       <section className="py-12">
         <div className="w-full max-w-7xl mx-auto px-6">
-
           <div className="bg-[#f98abb] rounded-2xl p-8 md:p-10 text-center text-white">
-
             <h2 className="text-2xl md:text-4xl font-bold mb-3">
               Get 20% Off Your First Order
             </h2>
 
-            <p className="mb-6">
-              Discover your new beauty favorites today.
-            </p>
+            <p className="mb-6">Discover your new beauty favorites today.</p>
 
-            <a
-              href="/Shop"
-              className="inline-block bg-white text-[#f84ea0] px-8 py-3 rounded-full font-semibold hover:bg-gray-100 transition"
-            >
+            <p className="inline-block bg-white text-[#f84ea0] px-8 py-3 rounded-full font-semibold hover:bg-gray-100 transition">
               EXPLORE PRODUCTS
-            </a>
-
+            </p>
           </div>
         </div>
       </section>
-
     </div>
   );
 }

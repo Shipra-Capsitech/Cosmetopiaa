@@ -187,13 +187,7 @@ const Service = () => {
               Our Best Services
             </h2>
 
-            <p className="text-xs text-gray-500 mt-1">
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-            </p>
-
-            <p className="text-xs text-gray-500">
-              Aenean commodo ligula eget dolor.
-            </p>
+           
           </div>
 
           {/* SERVICES */}
@@ -211,12 +205,6 @@ const Service = () => {
               <h3 className="text-xs font-semibold text-[#292929]">
                 WORLDWIDE SHIPPING
               </h3>
-
-              <p className="text-xs text-gray-500 mt-2 leading-4">
-                Lorem ipsum dolor sit amet, consectetur
-                <br />
-                adipiscing elit. Aenean
-              </p>
             </div>
 
             {/* 30 DAYS GUARANTEE */}
@@ -232,12 +220,6 @@ const Service = () => {
               <h3 className="text-xs font-semibold text-[#292929]">
                 30 DAYS GUARANTEE
               </h3>
-
-              <p className="text-xs text-gray-500 mt-2 leading-4">
-                Lorem ipsum dolor sit amet, consectetur
-                <br />
-                adipiscing elit. Aenean
-              </p>
             </div>
 
             {/* SECURED PAYMENTS */}
@@ -253,12 +235,6 @@ const Service = () => {
               <h3 className="text-xs font-semibold text-[#292929]">
                 SECURED PAYMENTS
               </h3>
-
-              <p className="text-xs text-gray-500 mt-2 leading-4">
-                Lorem ipsum dolor sit amet, consectetur
-                <br />
-                adipiscing elit. Aenean
-              </p>
             </div>
           </div>
         </div>
