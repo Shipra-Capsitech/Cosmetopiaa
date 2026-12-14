@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import API from "../api/axios";
+import { useDispatch } from "react-redux";
+import { setUser } from "../redux/userSlice";
 
 interface LoginResponse {
   token: string;
@@ -26,6 +28,8 @@ function Login() {
   // ============================
   // LOGIN FUNCTION
   // ============================
+
+  const dispatch = useDispatch();
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -57,6 +61,14 @@ function Login() {
         return;
       }
 
+      dispatch(
+        setUser({
+          id: data.id,
+          name: data.name,
+          email: data.email,
+          role: role,
+        }),
+      );
       // ============================
       // SAVE LOGIN DATA
       // ============================
