@@ -4,7 +4,6 @@ import axios from "axios";
 import API from "../api/axios";
 import { useDispatch } from "react-redux";
 import { setUser } from "../redux/userSlice";
-import type { AppDispatch } from "../redux/store";
 
 interface LoginResponse {
   token: string;
@@ -13,7 +12,6 @@ interface LoginResponse {
   name: string;
   email: string;
 }
-
 
 interface ApiResponse {
   result: LoginResponse;
