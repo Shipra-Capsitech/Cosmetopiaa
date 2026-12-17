@@ -61,7 +61,7 @@ function Login() {
         setError("Invalid user role");
         return;
       }
-
+//DISPATCH USER DATA TO REDUX STORE
       dispatch(
         setUser({
           id: data.id,
