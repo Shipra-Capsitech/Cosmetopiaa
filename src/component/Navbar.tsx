@@ -304,7 +304,7 @@ function Navbar() {
                   key={item}
                   onClick={() => setCategory(item)}
                   className={`px-4 py-2 rounded-full text-sm transition ${
-                    category === item
+                  category === item
                       ? "bg-pink-500 text-white"
                       : "bg-pink-50 text-pink-600 hover:bg-pink-100"
                   }`}
@@ -348,7 +348,6 @@ function Navbar() {
                         alt={product.name}
                         className="w-14 h-14 object-cover rounded-lg"
                       />
-
                       <div className="flex-1">
 
                         <h4 className="font-semibold text-gray-800">
@@ -358,13 +357,11 @@ function Navbar() {
                         <p className="text-sm text-gray-500">
                           {product.category}
                         </p>
-
                       </div>
 
                       <p className="font-bold text-pink-500">
                         ₹{product.price}
                       </p>
-
                     </div>
                   ))
                 )}
@@ -385,6 +382,7 @@ function Navbar() {
             </button>
 
           </div>
+
         </div>
       )}
 
@@ -400,7 +398,6 @@ function Navbar() {
           </h2>
         }
       >
-
         {cart.length === 0 ? (
           <div className="flex flex-col items-center justify-center mt-20">
 
@@ -469,6 +466,7 @@ function Navbar() {
                     </button>
 
                   </div>
+
                 </div>
               ))}
 
@@ -479,7 +477,7 @@ function Navbar() {
               <div className="flex justify-between text-xl font-bold mb-5">
 
                 <span>Total:</span>
-
+                
                 <span className="text-pink-500">
                   ₹{totalPrice.toFixed(2)}
                 </span>
