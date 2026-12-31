@@ -229,9 +229,7 @@ function Login() {
             >
               Create Account
             </Link>
-
           </p>
-
         </div>
 
         {/* FOOTER */}
