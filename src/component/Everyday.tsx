@@ -1,9 +1,14 @@
 
-import { useState, useEffect } from "react";
-import API from "../api/axios";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { message } from "antd";
+import {
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import API from "../api/axios";
 
+// PRODUCT INTERFACE
 interface Product {
   id: string;
   name: string;
@@ -11,14 +16,16 @@ interface Product {
   imageUrl?: string;
   price: number;
   category: string;
-  stock: boolean;
-  left: number;
+  stock?: boolean;
+  left?: number;
 }
 
+// CART INTERFACE
 interface CartItem extends Product {
   quantity: number;
 }
 
+// SORT TYPE
 type SortOption =
   | "featured"
   | "relevant"
@@ -28,20 +35,50 @@ type SortOption =
   | "price-desc";
 
 function Everyday() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
+  // ADD TO CART LOADING STATE
+  const [addingProductId, setAddingProductId] =
+    useState<string | null>(null);
+
+  // =====================================
+  // FETCH EVERYDAY PRODUCTS
+  // =====================================
+
+  const {
+    data: products = [],
+    isLoading: loading,
+    isError,
+    error,
+  } = useQuery<Product[]>({
+    queryKey: ["everydayProducts"],
+
+    queryFn: async () => {
+      const response = await API.get<Product[]>("/Product");
+
+      return response.data.filter(
+        (product) =>
+          product.category?.trim().toLowerCase() === "everyday"
+      );
+    },
+  });
+
+  // =====================================
   // SEARCH, FILTER AND SORT STATES
+  // =====================================
+
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilterPanel, setShowFilterPanel] = useState(false);
-  const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState<number>(5000);
-
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("featured");
 
+  // =====================================
   // SORT OPTIONS
+  // =====================================
+
   const sortOptions: { label: string; value: SortOption }[] = [
     { label: "Featured", value: "featured" },
     { label: "Most relevant", value: "relevant" },
@@ -59,39 +96,19 @@ function Everyday() {
     );
   };
 
-  // GET PRODUCTS FROM BACKEND
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await API.get<Product[]>("/Product");
+  // =====================================
+  // FILTER AND SORT PRODUCTS
+  // =====================================
 
-        // FILTER EVERYDAY CATEGORY
-        const everydayProducts = response.data.filter(
-          (product) =>
-            product.category.trim().toLowerCase() === "everyday"
-        );
-
-        setProducts(everydayProducts);
-      } catch (err) {
-        console.error("Error fetching products:", err);
-        setError("Failed to load Everyday products");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
-  // FILTER AND SORT LOGIC
-  const filterProducts = products
+  const filterProducts = [...products]
     .filter((product) => {
       const matchesSearch = product.name
         .toLowerCase()
-        .includes(searchQuery.toLowerCase().trim());
+        .includes(searchQuery.trim().toLowerCase());
 
       const matchesStock =
-        !inStockOnly || (product.stock && product.left > 0);
+        !inStockOnly ||
+        (product.stock !== false && (product.left ?? 0) > 0);
 
       const matchesPrice = product.price <= maxPrice;
 
@@ -99,11 +116,9 @@ function Everyday() {
     })
     .sort((a, b) => {
       switch (sortBy) {
-        // FEATURED: ORIGINAL API ORDER
         case "featured":
           return 0;
 
-        // MOST RELEVANT: NAMES STARTING WITH SEARCH QUERY FIRST
         case "relevant": {
           const query = searchQuery.trim().toLowerCase();
 
@@ -115,20 +130,15 @@ function Everyday() {
           return Number(bStarts) - Number(aStarts);
         }
 
-      
-        // ALPHABETICALLY A-Z
         case "az":
           return a.name.localeCompare(b.name);
 
-        // ALPHABETICALLY Z-A
         case "za":
           return b.name.localeCompare(a.name);
 
-        // PRICE LOW TO HIGH
         case "price-asc":
           return a.price - b.price;
 
-        // PRICE HIGH TO LOW
         case "price-desc":
           return b.price - a.price;
 
@@ -137,44 +147,74 @@ function Everyday() {
       }
     });
 
-  // ADD TO CART
-  const handleAddToCart = (product: Product) => {
-    try {
-      if (!product.stock || product.left <= 0) {
-        message.error("Product is out of stock");
-        return;
-      }
+  // =====================================
+  // ADD PRODUCT TO CART
+  // =====================================
 
-      // GET EXISTING CART
+  const handleAddToCart = async (product: Product) => {
+    const token = localStorage.getItem("token");
+
+    // CHECK LOGIN
+    if (!token) {
+      message.error("Please login before adding products to cart");
+      navigate("/Login");
+      return;
+    }
+
+    // CHECK STOCK
+    if (
+      product.stock === false ||
+      (product.left !== undefined && product.left <= 0)
+    ) {
+      message.error("Product is out of stock");
+      return;
+    }
+
+    try {
+      setAddingProductId(product.id);
+
+      // BACKEND CART DATA
+      const cartData = {
+        productId: product.id,
+        productName: product.name,
+        imageUrl: product.imageUrl || product.image || "",
+        unitPrice: product.price,
+        quantity: 1,
+        totalPrice: product.price,
+      };
+
+      // SAVE PRODUCT IN MONGODB
+      const response = await API.post("/Cart", cartData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      console.log("MongoDB Cart Response:", response.data);
+
+      // GET EXISTING LOCAL CART
       const existingCart: CartItem[] = JSON.parse(
         localStorage.getItem("cart") || "[]"
       );
 
-      // CHECK EXISTING PRODUCT
+      // FIND EXISTING PRODUCT
       const existingProduct = existingCart.find(
         (item) => item.id === product.id
       );
 
-      // CHECK STOCK LIMIT
-      if (
-        existingProduct &&
-        existingProduct.quantity >= product.left
-      ) {
-        message.warning("Only limited stock available");
-        return;
-      }
-
+      // UPDATE LOCAL CART
       let updatedCart: CartItem[];
 
       if (existingProduct) {
-        // INCREASE QUANTITY
         updatedCart = existingCart.map((item) =>
           item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+              }
             : item
         );
       } else {
-        // ADD NEW PRODUCT
         updatedCart = [
           ...existingCart,
           {
@@ -184,271 +224,279 @@ function Everyday() {
         ];
       }
 
-      // SAVE CART IN LOCAL STORAGE
+      // SAVE LOCAL CART
       localStorage.setItem("cart", JSON.stringify(updatedCart));
 
-      // NOTIFY NAVBAR
+      // REFRESH BACKEND CART QUERY
+      await queryClient.invalidateQueries({
+        queryKey: ["cart"],
+      });
+
+      // UPDATE NAVBAR CART COUNT
       window.dispatchEvent(new Event("cartUpdated"));
 
-      console.log("Cart saved:", updatedCart);
+      message.success("Product added to cart successfully!");
+    } catch (error: any) {
+      console.error(
+        "Add to cart error:",
+        error.response?.data || error.message
+      );
 
-      message.success("Product added to cart successfully");
-    } catch (error) {
-      console.error("Cart Error:", error);
-      message.error("Failed to add product");
+      if (error.response?.status === 401) {
+        message.error("Session expired. Please login again.");
+        navigate("/Login");
+      } else {
+        message.error(
+          error.response?.data?.message ||
+            "Failed to save product in database"
+        );
+      }
+    } finally {
+      setAddingProductId(null);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-white text-black">
+  // =====================================
+  // CLEAR FILTERS
+  // =====================================
 
-      {/* OFFER BAR */}
-      <div className="h-[52px] bg-[#111111] flex items-center justify-center">
-        <p className="text-white text-sm font-semibold">
-          ✦ FREE GIFT ON ORDERS ABOVE ₹799 ✦
-        </p>
+  const clearFilters = () => {
+    setInStockOnly(false);
+    setMaxPrice(5000);
+    setSearchQuery("");
+  };
+
+  // =====================================
+  // UI
+  // =====================================
+return (
+  <div className="min-h-screen bg-[#f8f4e9] text-[#30271d]">
+
+    {/* HEADER */}
+    <section
+      className="px-[65px] py-[55px] border-b-2 border-[#89652d]"
+      style={{
+        backgroundImage:
+          "radial-gradient(#ded5c5 1px, transparent 1px)",
+        backgroundSize: "18px 18px",
+      }}
+    >
+      <Link
+        to="/"
+        className="text-sm font-bold hover:text-[#f34e91]"
+      >
+        ← All products
+      </Link>
+
+      <h1 className="text-[65px] font-black tracking-tight mt-5 leading-none">
+        All <span className="text-[#89652d]">Everyday</span>
+      </h1>
+
+      <p className="text-[17px] mt-4 text-[#665e52]">
+       Everyday essentials, all in one spot. Pick your essentials.
+      </p>
+    </section>
+
+    {/* PRODUCTS SECTION */}
+    <main className="px-[65px] py-[65px]">
+
+      {/* FILTER AND SORT */}
+      <div className="flex justify-between items-center mb-8">
+
+        <button
+          onClick={() => setShowFilterPanel(!showFilterPanel)}
+          className="border-2 border-[#89652d] rounded-full px-5 py-2 font-bold hover:bg-[#89652d] hover:text-white transition"
+        >
+          ⚙ Filter
+        </button>
+
+        <div className="relative">
+
+          <button
+            onClick={() =>
+              setShowSortDropdown(!showSortDropdown)
+            }
+            className="border-2 border-[#89652d] rounded-full px-5 py-2 font-bold"
+          >
+            Sort by: {getSortLabel()} ⌄
+          </button>
+
+          {showSortDropdown && (
+            <div className="absolute right-0 top-full mt-2 w-[220px] bg-[#fffdf7] border-2 border-[#89652d] rounded-xl shadow-lg z-20 overflow-hidden">
+
+              {sortOptions.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => {
+                    setSortBy(option.value);
+                    setShowSortDropdown(false);
+                  }}
+                  className="block w-full text-left px-4 py-3 text-sm hover:bg-[#f5ead8]"
+                >
+                  {option.label}
+                </button>
+              ))}
+
+            </div>
+          )}
+
+        </div>
       </div>
 
-      {/* NAVBAR */}
-      <nav className="h-[82px] border-b border-gray-200 flex items-center px-[265px]">
-        <div className="w-[260px]">
-          <h1 className="text-[31px] font-light tracking-[-2px]">
-            <Link
-              to="/"
-              className="text-3xl font-bold text-[#f84ea0] italic"
-            >
-              Cosmetopia
-            </Link>
-          </h1>
-        </div>
-      </nav>
+      {/* FILTER PANEL */}
+      {showFilterPanel && (
+        <div className="border-2 border-[#89652d] rounded-2xl p-6 mb-8 bg-[#fffdf7]">
 
-      {/* MAIN */}
-      <main className="w-[1000px] mx-auto">
+          <h3 className="font-bold text-lg mb-4">
+            Filter Products
+          </h3>
 
-        {/* PAGE HEADING */}
-        <section className="pt-[12px]">
-          <h2 className="text-[31px] font-bold text-[#360099]">
-            Everyday
-          </h2>
-
-          <p className="text-[13px] text-gray-700 mt-1">
-            {filterProducts.length} Products
-          </p>
-        </section>
-
-        {/* SEARCH BAR */}
-        <div className="mt-6">
           <input
             type="text"
-            placeholder="Search Everyday products..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-[42px] border border-gray-300 rounded-md px-4 text-sm outline-none focus:border-pink-500"
+            placeholder="Search lip products..."
+            className="w-full border-2 border-[#89652d] rounded-full px-4 py-3 outline-none focus:border-[#f34e91]"
           />
+
+          <label className="flex items-center gap-2 mt-5 font-medium">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) =>
+                setInStockOnly(e.target.checked)
+              }
+              className="accent-[#89652d]"
+            />
+            In stock only
+          </label>
+
+          <div className="mt-5">
+            <div className="flex justify-between">
+              <label className="font-semibold">
+                Maximum Price
+              </label>
+              <span className="font-bold">
+                ₹{maxPrice}
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min="0"
+              max="5000"
+              step="100"
+              value={maxPrice}
+              onChange={(e) =>
+                setMaxPrice(Number(e.target.value))
+              }
+              className="w-full accent-[#89652d] mt-3"
+            />
+          </div>
+
+          <button
+            onClick={clearFilters}
+            className="text-[#a64a62] underline font-semibold mt-5"
+          >
+            Clear Filters
+          </button>
+
         </div>
+      )}
 
-        {/* FILTER AND SORT */}
-        <div className="mt-[30px] mb-[27px] flex justify-between items-center">
+      {/* LOADING */}
+      {loading && (
+        <p className="text-center py-10 font-semibold">
+          Loading Everyday products...
+        </p>
+      )}
 
-          {/* FILTER BUTTON */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowFilterPanel(!showFilterPanel)}
-              className="text-[15px] font-medium border border-gray-300 px-4 py-2 rounded-md hover:border-black"
+      {/* ERROR */}
+      {isError && (
+        <p className="text-center text-red-500 py-10">
+          {error instanceof Error
+            ? error.message
+            : "Failed to load Everyday products"}
+        </p>
+      )}
+
+      {/* PRODUCT GRID */}
+      {!loading && !isError && filterProducts.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
+
+          {filterProducts.map((product) => (
+            <div
+              key={product.id}
+              className="bg-[#fffdf7] border-2 border-[#89652d] rounded-[32px] overflow-hidden shadow-[5px_7px_0px_#89652d] hover:-translate-y-1 transition-transform duration-300"
             >
-              ⚙ Filter ⌄
-            </button>
 
-            {showFilterPanel && (
-              <div className="absolute left-0 top-full mt-2 w-[230px] bg-white border border-gray-200 shadow-lg rounded-md p-4 z-50">
+              {/* PRODUCT IMAGE */}
+              <div className="relative h-[255px] bg-[#f0e8d7] flex items-center justify-center p-5">
 
-                <h3 className="font-semibold text-sm mb-3">
-                  Filter Products
-                </h3>
-
-                {/* STOCK FILTER */}
-                <label className="flex items-center gap-2 text-sm mb-4">
-                  <input
-                    type="checkbox"
-                    checked={inStockOnly}
-                    onChange={(e) =>
-                      setInStockOnly(e.target.checked)
-                    }
-                  />
-                  In Stock Only
-                </label>
-
-                {/* PRICE FILTER */}
-                <label className="block text-sm font-medium mb-2">
-                  Maximum Price: ₹{maxPrice}
-                </label>
-
-                <input
-                  type="range"
-                  min="0"
-                  max="5000"
-                  step="100"
-                  value={maxPrice}
-                  onChange={(e) =>
-                    setMaxPrice(Number(e.target.value))
-                  }
-                  className="w-full accent-pink-500"
+                <img
+                  src={product.image || product.imageUrl || ""}
+                  alt={product.name}
+                  className="w-full h-full object-contain"
                 />
 
-                {/* CLEAR FILTERS */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInStockOnly(false);
-                    setMaxPrice(5000);
-                  }}
-                  className="text-pink-600 text-sm mt-4 font-semibold"
-                >
-                  Clear Filters
-                </button>
-
               </div>
-            )}
-          </div>
 
-          {/* SORT DROPDOWN */}
-          <div className="relative">
+              {/* PRODUCT DETAILS */}
+              <div className="p-5">
 
-            <button
-              type="button"
-              onClick={() =>
-                setShowSortDropdown(!showSortDropdown)
-              }
-              className="text-[14px] font-medium border border-gray-300 px-4 py-2 rounded-md hover:border-black"
-            >
-              Sort by: {getSortLabel()} ⌄
-            </button>
+                <h3 className="text-[17px] font-extrabold text-[#30271d]">
+                  {product.name}
+                </h3>
 
-            {showSortDropdown && (
-              <div className="absolute right-0 top-full mt-2 w-[220px] bg-white border border-gray-200 shadow-lg rounded-xl z-50 overflow-hidden">
+                <p className="text-sm text-[#665e52] mt-2">
+                  {product.category}
+                </p>
 
-                {sortOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => {
-                      setSortBy(option.value);
-                      setShowSortDropdown(false);
-                    }}
-                    className={`block w-full text-left px-4 py-3 text-sm hover:bg-gray-100 ${
-                      sortBy === option.value
-                        ? "text-pink-500 font-semibold"
-                        : "text-gray-800"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                <div className="flex justify-between items-center mt-5">
 
-              </div>
-            )}
-
-          </div>
-        </div>
-
-        {/* LOADING */}
-        {loading && (
-          <p className="text-center mt-10">
-            Loading products...
-          </p>
-        )}
-
-        {/* ERROR */}
-        {error && (
-          <p className="text-center text-red-500">
-            {error}
-          </p>
-        )}
-
-        {/* PRODUCT GRID */}
-        {!loading && !error && filterProducts.length > 0 && (
-          <div className="grid grid-cols-4 gap-[15px]">
-
-            {filterProducts.map((product) => (
-              <div
-                key={product.id}
-                className="border border-gray-200 bg-white overflow-hidden"
-              >
-
-                {/* PRODUCT IMAGE */}
-                <div className="h-[250px] bg-[#f5f5f5]">
-                  <img
-                    src={product.image || product.imageUrl}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                {/* PRODUCT DETAILS */}
-                <div className="p-3">
-
-                  <h3 className="text-[14px] font-semibold">
-                    {product.name}
-                  </h3>
-
-                  {/* PRICE */}
-                  <p className="text-[15px] font-bold mt-2">
+                  <span className="text-[22px] font-black">
                     ₹{product.price}
-                  </p>
+                  </span>
 
-                  {/* STOCK */}
-                  <p className="text-[12px] text-gray-500 mt-2">
-                    Available: {product.left}
-                  </p>
-
-                  {/* STOCK STATUS */}
-                  <p
-                    className={`text-[12px] font-semibold mt-1 ${
-                      !product.stock || product.left <= 0
-                        ? "text-red-500"
-                        : product.left <= 5
-                        ? "text-orange-500"
-                        : "text-green-600"
-                    }`}
-                  >
-                    {!product.stock || product.left <= 0
-                      ? "OUT OF STOCK"
-                      : product.left <= 5
-                      ? "LOW STOCK"
-                      : "IN STOCK"}
-                  </p>
-
-                  {/* ADD TO CART */}
                   <button
-                    type="button"
                     onClick={() => handleAddToCart(product)}
-                    disabled={!product.stock || product.left <= 0}
-                    className="w-full h-[39px] bg-[#e83f83] hover:bg-[#d82f72] text-white font-semibold text-[13px] mt-4 rounded-[5px] disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    disabled={
+                      addingProductId === product.id ||
+                      product.stock === false ||
+                      (product.left !== undefined &&
+                        product.left <= 0)
+                    }
+                    className="bg-[#89652d] border-2 border-[#89652d] rounded-full px-5 py-2 text-sm font-extrabold text-white shadow-[2px_3px_0px_#ded5c5] hover:bg-[#30271d] hover:border-[#30271d] hover:text-white transition-all disabled:bg-gray-400 disabled:cursor-not-allowed disabled:shadow-none"
                   >
-                    {product.stock && product.left > 0
-                      ? "ADD TO CART"
-                      : "OUT OF STOCK"}
+                    {addingProductId === product.id
+                      ? "ADDING..."
+                      : product.stock === false ||
+                        (product.left !== undefined &&
+                          product.left <= 0)
+                      ? "SOLD OUT"
+                      : "Add to bag"}
                   </button>
 
                 </div>
+
               </div>
-            ))}
 
-          </div>
-        )}
+            </div>
+          ))}
 
-        {/* NO PRODUCTS */}
-        {!loading && !error && filterProducts.length === 0 && (
-          <p className="text-center mt-10 text-gray-500">
-            No Everyday products found.
-          </p>
-        )}
+        </div>
+      )}
 
-      </main>
-    </div>
-  );
+      {/* NO PRODUCTS */}
+      {!loading && !isError && filterProducts.length === 0 && (
+        <p className="text-center py-16 text-[#8a8174] font-semibold">
+          No Everyday products found.
+        </p>
+      )}
+
+    </main>
+  </div>
+);
 }
 
 export default Everyday;

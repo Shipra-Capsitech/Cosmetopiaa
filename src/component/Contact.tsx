@@ -1,5 +1,5 @@
-import Background from "../Background.png";
 
+import Background from "../Background.png";
 import { FaInstagram } from "react-icons/fa";
 import { FaFacebook } from "react-icons/fa";
 import { FaTwitter } from "react-icons/fa";
@@ -8,110 +8,194 @@ import { FaYoutube } from "react-icons/fa";
 
 function Contact() {
   return (
-    <div className="w-full">
+    <div className="w-full bg-[#f8f3e8] text-[#211b16]">
 
       <section
-        className="relative min-h-[420px] bg-cover bg-center bg-no-repeat"
+        className="relative w-full overflow-hidden bg-cover bg-center bg-no-repeat"
         style={{
           backgroundImage: `url(${Background})`,
         }}
       >
 
-        {/* CENTERED CONTAINER */}
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-6 pt-28 pb-24">
+        {/* BACKGROUND OVERLAY */}
+        <div className="absolute inset-0 bg-[#f8f3e8]/90" />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-6 py-16 sm:px-10 sm:py-20 lg:px-12 lg:py-24">
 
-            {/* LEFT */}
-            <div className="text-center">
+          {/* MAIN FOOTER CONTENT */}
 
-              <h2 className="text-2xl font-serif font-bold text-[#e84c9b]">
+          <div className="grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-3 lg:gap-16">
+
+            {/* LEFT - BRAND */}
+
+            <div className="text-center lg:text-left">
+
+              <h2 className="font-serif text-4xl font-medium italic text-[#89672e] sm:text-5xl">
                 Cosmetopia
               </h2>
 
-              <p className="mt-2 mx-auto max-w-[280px] text-sm leading-5 text-gray-700">
-                Good SKIN is important, so all of our products
+              <div className="mx-auto mt-5 h-[2px] w-16 bg-[#c19a55] lg:mx-0" />
+
+              <p className="mx-auto mt-6 max-w-[300px] text-sm leading-8 text-[#71685c] lg:mx-0">
+                Good skin is important, so all of our products
                 have been carefully designed to bring out the
                 best in you.
               </p>
 
+              <p className="mt-6 font-serif text-base italic text-[#89672e]">
+                Beauty begins with self-care.
+              </p>
+
             </div>
 
-            {/* CENTER */}
-            <div className="text-center">
 
-              <h2 className="text-2xl font-semibold text-gray-900">
+            {/* CENTER - SUBSCRIBE */}
+
+            <div className="rounded-2xl border border-[#e5d9c5] bg-[#fffdf7] p-7 text-center shadow-lg shadow-[#89672e]/5 sm:p-9">
+
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#89672e]">
+                ✦ Stay Connected
+              </span>
+
+              <h2 className="mt-4 font-serif text-3xl font-medium text-[#211b16] sm:text-4xl">
                 Keep In Touch
               </h2>
 
-              <p className="mt-2 text-sm leading-5 text-gray-700">
+              <div className="mx-auto mt-4 h-[2px] w-12 bg-[#c19a55]" />
+
+              <p className="mt-5 text-sm leading-7 text-[#71685c]">
                 Subscribe to receive new product updates, be the
-                first to know about sales, and more.
+                first to know about sales, and discover your
+                favourite beauty essentials.
               </p>
 
-              {/* EMAIL */}
-              <div className="flex w-full max-w-md mx-auto mt-7 border-b border-gray-400 pb-2">
+              <div className="mx-auto mt-8 flex w-full items-center gap-2 border-b border-[#cbb994] pb-3 transition focus-within:border-[#89672e]">
 
                 <input
                   type="email"
                   placeholder="Enter your email address"
-                  className="flex-1 min-w-0 bg-transparent outline-none text-sm text-gray-700"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-sm text-[#30271b] outline-none placeholder:text-[#a69a86]"
                 />
 
-                <button className="font-semibold text-sm text-[#e84c9b]">
-                  <a href="/login">SUBSCRIBE</a>
-                </button>
+                <a
+                  href="/login"
+                  className="shrink-0 rounded-full bg-[#89672e] px-4 py-3 text-[10px] font-bold tracking-wider text-white transition duration-300 hover:bg-[#725323] sm:px-5 sm:text-xs"
+                >
+                  SUBSCRIBE
+                </a>
 
               </div>
 
             </div>
 
-            {/* RIGHT */}
-            <div className="text-center md:text-left md:pl-8">
 
-              <h3 className="text-base font-semibold text-gray-900 mb-4">
-                MORE INFO
+            {/* RIGHT - MORE INFO */}
+
+            <div className="text-center md:col-span-2 lg:col-span-1 lg:pl-8 lg:text-left">
+
+              <h3 className="font-serif text-2xl font-semibold tracking-wide text-[#30271b]">
+                More Information
               </h3>
 
-              <div className="space-y-2 text-sm text-gray-700">
-                <p>Shipping & Delivery</p>
-                <p>Refund Policy</p>
-                <p>Partner Program</p>
-                <p>Wholesale Portal</p>
-                <p>You Buy, We Donate</p>
-                <p>Privacy Policy</p>
-                <p>Terms & Conditions</p>
+              <div className="mx-auto mb-7 mt-5 h-[2px] w-12 bg-[#c19a55] lg:mx-0" />
+
+              <div className="space-y-4 text-sm text-[#71685c]">
+
+                {[
+                  "Shipping & Delivery",
+                  "Refund Policy",
+                  "Partner Program",
+                  "Wholesale Portal",
+                  "You Buy, We Donate",
+                  "Privacy Policy",
+                  "Terms & Conditions",
+                ].map((item) => (
+                  <p
+                    key={item}
+                    className="cursor-pointer transition-all duration-300 hover:translate-x-1 hover:text-[#89672e]"
+                  >
+                    {item}
+                  </p>
+                ))}
+
               </div>
 
             </div>
 
           </div>
 
-          {/* BOTTOM */}
-          <div className="mt-16 border-t border-gray-300 pt-4 flex flex-wrap justify-between items-center gap-4">
+
+          {/* BOTTOM FOOTER */}
+
+          <div className="mt-16 flex flex-col items-center justify-between gap-6 border-t border-[#e5d9c5] pt-8 sm:mt-20 md:flex-row">
 
             {/* SOCIAL ICONS */}
-            <div className="flex gap-4 text-gray-500">
-              <FaInstagram size={15} />
-              <FaFacebook size={15} />
-              <FaTwitter size={15} />
-              <FaPinterest size={15} />
-              <FaYoutube size={15} />
+
+            <div className="flex items-center gap-6 text-[#89672e]">
+
+              <a
+                href="#"
+                aria-label="Instagram"
+                className="transition duration-300 hover:-translate-y-1 hover:text-[#bd3975]"
+              >
+                <FaInstagram size={19} />
+              </a>
+
+              <a
+                href="#"
+                aria-label="Facebook"
+                className="transition duration-300 hover:-translate-y-1 hover:text-[#bd3975]"
+              >
+                <FaFacebook size={19} />
+              </a>
+
+              <a
+                href="#"
+                aria-label="Twitter"
+                className="transition duration-300 hover:-translate-y-1 hover:text-[#bd3975]"
+              >
+                <FaTwitter size={19} />
+              </a>
+
+              <a
+                href="#"
+                aria-label="Pinterest"
+                className="transition duration-300 hover:-translate-y-1 hover:text-[#bd3975]"
+              >
+                <FaPinterest size={19} />
+              </a>
+
+              <a
+                href="#"
+                aria-label="YouTube"
+                className="transition duration-300 hover:-translate-y-1 hover:text-[#bd3975]"
+              >
+                <FaYoutube size={19} />
+              </a>
+
             </div>
 
+
             {/* COPYRIGHT */}
-            <p className="text-sm text-gray-700">
-              © 2023,{" "}
-              <span className="text-[#e84c9b]">
-                COSMETOPEA
+
+            <p className="text-center text-xs text-[#71685c] sm:text-sm">
+
+              © 2026,{" "}
+
+              <span className="font-serif font-bold italic tracking-wide text-[#89672e]">
+                COSMETOPIA
               </span>
-              . Powered by Shopify
+
+              . All Rights Reserved.
+
             </p>
 
           </div>
 
         </div>
+
       </section>
+
     </div>
   );
 }

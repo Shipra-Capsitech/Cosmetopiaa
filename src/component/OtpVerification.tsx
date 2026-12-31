@@ -1,7 +1,8 @@
+
 import { useState } from "react";
 import API from "../api/axios";
 
-function OtpVerification()  {
+function OtpVerification() {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");
 
@@ -22,15 +23,21 @@ function OtpVerification()  {
             return;
         }
 
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+            setError("Please enter a valid email address");
+            return;
+        }
+
         try {
             setLoading(true);
 
-            const response = await API.post("/Otp/send",
-                {email: email.trim()}
-            );
+            const response = await API.post("/Otp/send", {
+                email: email.trim()
+            });
 
             setOtpSent(true);
             setOtp("");
+
             setMessage(
                 response.data.message || "OTP sent successfully"
             );
@@ -63,17 +70,16 @@ function OtpVerification()  {
         try {
             setLoading(true);
 
-            const response = await API.post(
-                "/Otp/verify",
-                {
-                    email: email.trim(),
-                    otp: otp.trim()
-                }
-            );
+            const response = await API.post("/Otp/verify", {
+                email: email.trim(),
+                otp: otp.trim()
+            });
 
             setVerified(true);
+
             setMessage(
-                response.data.message || "Email verified successfully"
+                response.data.message ||
+                "Email verified successfully"
             );
 
         } catch (err: any) {
@@ -87,27 +93,55 @@ function OtpVerification()  {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-100 via-white to-purple-100 px-4">
+        <div
+            className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#f7f1e5] px-4 py-10 sm:px-6"
+            style={{
+                backgroundImage:
+                    "radial-gradient(#ded5c5 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+            }}
+        >
 
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
+            {/* DECORATIVE BACKGROUND */}
+            <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full border border-[#d9c7a4]/50" />
+
+            <div className="pointer-events-none absolute -bottom-24 -right-20 h-72 w-72 rounded-full border border-[#d9c7a4]/50" />
+
+            {/* OTP CARD */}
+            <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-[#e2d7c4] bg-[#faf7ef] p-6 shadow-[0px_12px_35px_rgba(80,60,30,0.09)] sm:p-9">
+
+                {/* TOP DECORATION */}
+                <div className="mb-7 flex items-center justify-center gap-3">
+                    <span className="h-px w-10 bg-[#c7ad7c]" />
+
+                    <span className="font-serif text-sm italic tracking-[0.2em] text-[#896a32]">
+                        COSMETOPIA
+                    </span>
+
+                    <span className="h-px w-10 bg-[#c7ad7c]" />
+                </div>
 
                 {/* HEADING */}
-                <div className="text-center mb-8">
+                <div className="mb-8 text-center">
 
-                    <div className="w-16 h-16 mx-auto rounded-full bg-pink-100 flex items-center justify-center text-3xl">
+                    <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#d9c7a4] bg-[#eee4d0] text-3xl text-[#896a32] shadow-sm">
                         {verified ? "✓" : "✉"}
                     </div>
 
-                    <h1 className="text-3xl font-bold text-gray-800 mt-4">
+                    <span className="mt-5 block text-[10px] font-bold uppercase tracking-[0.25em] text-[#9b7b3f]">
+                        ✦ Account Security
+                    </span>
+
+                    <h1 className="mt-3 font-serif text-3xl italic text-[#211d17] sm:text-4xl">
                         {verified
                             ? "Email Verified!"
                             : "OTP Verification"}
                     </h1>
 
-                    <p className="text-gray-500 mt-2">
+                    <p className="mt-3 text-sm leading-6 text-[#786d5b]">
                         {verified
                             ? "Your email has been successfully verified."
-                            : "Verify your email to continue with Cosmetopia."}
+                            : "Verify your email address to continue your Cosmetopia journey."}
                     </p>
 
                 </div>
@@ -115,7 +149,7 @@ function OtpVerification()  {
                 {/* EMAIL INPUT */}
                 <div className="mb-5">
 
-                    <label className="block text-gray-700 font-medium mb-2">
+                    <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#514735]">
                         Email Address
                     </label>
 
@@ -132,18 +166,18 @@ function OtpVerification()  {
                         }}
                         placeholder="Enter your email"
                         disabled={verified || loading}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400 disabled:bg-gray-100"
+                        className="h-12 w-full rounded-xl border border-[#d9cdb8] bg-[#fffdf8] px-4 text-sm text-[#211d17] outline-none transition placeholder:text-[#a69b89] focus:border-[#9b7b3f] focus:ring-2 focus:ring-[#9b7b3f]/10 disabled:bg-[#f0ebdf]"
                     />
 
                 </div>
 
-                {/* SEND / RESEND OTP BUTTON */}
+                {/* SEND OTP */}
                 {!verified && (
                     <button
                         type="button"
                         onClick={handleSendOtp}
                         disabled={loading}
-                        className="w-full bg-pink-600 hover:bg-pink-700 text-white font-semibold py-3 rounded-lg transition disabled:opacity-50"
+                        className="min-h-12 w-full rounded-xl border border-[#896a32] bg-[#896a32] px-4 py-3 text-sm font-semibold tracking-wide text-white shadow-[3px_4px_0px_#d9c7a4] transition duration-300 hover:-translate-y-0.5 hover:bg-[#725522] hover:shadow-[4px_5px_0px_#d9c7a4] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {loading
                             ? "Please wait..."
@@ -155,15 +189,16 @@ function OtpVerification()  {
 
                 {/* OTP INPUT */}
                 {otpSent && !verified && (
-                    <div className="mt-6">
+                    <div className="mt-7 border-t border-[#e5dac7] pt-6">
 
-                        <label className="block text-gray-700 font-medium mb-2">
+                        <label className="mb-3 block text-xs font-bold uppercase tracking-wider text-[#514735]">
                             Enter 6-Digit OTP
                         </label>
 
                         <input
                             type="text"
                             inputMode="numeric"
+                            autoComplete="one-time-code"
                             maxLength={6}
                             value={otp}
                             onChange={(e) => {
@@ -172,15 +207,15 @@ function OtpVerification()  {
                                 );
                                 setError("");
                             }}
-                            placeholder="Enter OTP"
-                            className="w-full border border-gray-300 rounded-lg px-4 py-3 text-center text-xl tracking-widest outline-none focus:ring-2 focus:ring-pink-400"
+                            placeholder="000000"
+                            className="h-14 w-full rounded-xl border border-[#d9cdb8] bg-[#fffdf8] px-4 text-center text-2xl font-bold tracking-[0.5em] text-[#896a32] outline-none transition placeholder:text-[#d1c6b4] focus:border-[#9b7b3f] focus:ring-2 focus:ring-[#9b7b3f]/10"
                         />
 
                         <button
                             type="button"
                             onClick={handleVerifyOtp}
                             disabled={loading}
-                            className="w-full mt-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 rounded-lg transition disabled:opacity-50"
+                            className="mt-5 min-h-12 w-full rounded-xl border border-[#896a32] bg-[#eee4d0] px-4 py-3 text-sm font-bold text-[#725522] shadow-[3px_4px_0px_#d9c7a4] transition duration-300 hover:-translate-y-0.5 hover:bg-[#e5d6b9] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {loading
                                 ? "Verifying..."
@@ -192,23 +227,23 @@ function OtpVerification()  {
 
                 {/* SUCCESS MESSAGE */}
                 {message && (
-                    <div className="mt-5 p-3 rounded-lg bg-green-100 text-green-700 text-center">
+                    <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-3 text-center text-sm font-medium text-green-700">
                         {message}
                     </div>
                 )}
 
                 {/* ERROR MESSAGE */}
                 {error && (
-                    <div className="mt-5 p-3 rounded-lg bg-red-100 text-red-600 text-center">
+                    <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm font-medium text-red-600">
                         {error}
                     </div>
                 )}
 
                 {/* VERIFIED STATUS */}
                 {verified && (
-                    <div className="mt-5 text-center">
+                    <div className="mt-6 text-center">
 
-                        <p className="text-green-600 font-semibold">
+                        <p className="text-sm font-semibold text-green-700">
                             ✓ Email verification completed
                         </p>
 
@@ -217,21 +252,32 @@ function OtpVerification()  {
                             onClick={() => {
                                 window.location.href = "/register";
                             }}
-                            className="w-full mt-4 bg-pink-600 hover:bg-pink-700 text-white font-semibold py-3 rounded-lg"
+                            className="mt-5 min-h-12 w-full rounded-xl border border-[#896a32] bg-[#896a32] px-4 py-3 text-sm font-semibold text-white shadow-[3px_4px_0px_#d9c7a4] transition hover:bg-[#725522]"
                         >
-                            Continue to Register
+                            Continue to Register →
                         </button>
 
                     </div>
                 )}
 
-                <p className="text-center text-gray-400 text-sm mt-8">
-                     2026 Cosmetopia. All rights reserved.
-                </p>
+                {/* FOOTER */}
+                <div className="mt-9 border-t border-[#e5dac7] pt-5 text-center">
+
+                    <span className="text-lg text-[#9b7b3f]">✦</span>
+
+                    <p className="mt-2 text-xs tracking-wide text-[#978b78]">
+                        © 2026 Cosmetopia. All rights reserved.
+                    </p>
+
+                    <p className="mt-2 font-serif text-xs italic text-[#896a32]">
+                        Beauty Begins With You.
+                    </p>
+
+                </div>
 
             </div>
         </div>
     );
-};
+}
 
 export default OtpVerification;

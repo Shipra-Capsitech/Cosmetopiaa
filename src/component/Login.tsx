@@ -19,18 +19,14 @@ interface ApiResponse {
 
 function Login() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // ============================
   // LOGIN FUNCTION
-  // ============================
-
-  const dispatch = useDispatch();
-  
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -40,53 +36,49 @@ function Login() {
     try {
       const response = await API.post<ApiResponse>("/auth/login", {
         email: email.trim().toLowerCase(),
-        password: password,
+        password,
       });
 
       const data = response.data.result;
 
-      console.log("Login successful");
       console.log("Login Response Data:", data);
-      console.log("User Role:", data?.role);
-      console.log("User ID:", data?.id);
 
-      // VALIDATE RESPONSE
       if (!data?.role || !data?.id) {
         setError("Invalid login response");
         return;
       }
+
       const role = data.role.toLowerCase();
 
       if (role !== "admin" && role !== "user") {
         setError("Invalid user role");
         return;
       }
-//DISPATCH USER DATA TO REDUX STORE
+
+      // REDUX STORE
       dispatch(
         setUser({
           id: data.id,
           name: data.name,
           email: data.email,
-          role: role,
-        }),
+          role,
+        })
       );
-      // ============================
+
       // SAVE LOGIN DATA
-      // ============================
       localStorage.setItem("token", data.token);
       localStorage.setItem("role", data.role);
       localStorage.setItem("userId", data.id);
       localStorage.setItem("userName", data.name);
       localStorage.setItem("userEmail", data.email);
 
-      // ============================
       // ROLE BASED NAVIGATION
-      // ============================
       if (role === "admin") {
         navigate("/Dashboard", { replace: true });
       } else {
         navigate("/user", { replace: true });
       }
+
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         console.error("Login Status:", err.response?.status);
@@ -101,7 +93,9 @@ function Login() {
         } else if (!err.response) {
           setError("Cannot connect to backend server");
         } else {
-          setError(err.response?.data?.message || "Unable to login");
+          setError(
+            err.response?.data?.message || "Unable to login"
+          );
         }
       } else {
         setError("Something went wrong");
@@ -111,65 +105,140 @@ function Login() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#fff5f9] flex items-center justify-center">
-      <div className="w-[405px] bg-white rounded-2xl shadow-xl px-8 py-9">
-        {/* LOGO */}
-        <h1 className="text-3xl font-bold italic text-[#f84ea0] text-center">
-          Cosmetopia
-        </h1>
+  const inputClass =
+    "w-full px-4 py-3.5 bg-[#faf8f2] border border-[#e5ddcb] rounded-xl text-sm text-[#292319] outline-none transition focus:border-[#98753e] focus:ring-2 focus:ring-[#98753e]/10 placeholder:text-[#aaa398] disabled:bg-gray-100";
 
-        <p className="text-gray-500 text-sm text-center mt-2">Welcome back!</p>
+  return (
+    <div className="min-h-screen w-full bg-[#f8f3e9] flex items-center justify-center px-4 py-10">
+
+      {/* LOGIN CARD */}
+      <div className="w-full max-w-md bg-[#fffdf8] border border-[#e9e1d1] rounded-2xl shadow-[0_10px_40px_rgba(75,55,25,0.08)] p-7 sm:p-10">
+
+        {/* LOGO */}
+        <div className="text-center mb-9">
+
+          <Link to="/">
+            <h1 className="text-4xl font-serif italic text-[#89672f]">
+              Cosmetopia
+            </h1>
+          </Link>
+
+          <p className="text-[#8a8173] text-sm mt-3">
+            Welcome back to your beauty space.
+          </p>
+
+          <div className="w-14 h-[2px] bg-[#98753e] mx-auto mt-5" />
+
+        </div>
 
         {/* TITLE */}
-        <h2 className="text-xl font-semibold text-center mt-9 mb-6 text-gray-900">
-          Login to your account
-        </h2>
+        <div className="text-center mb-7">
 
-        {/* ERROR */}
+          <p className="text-[10px] tracking-[0.3em] uppercase text-[#98753e] mb-2">
+            Welcome Back
+          </p>
+
+          <h2 className="text-3xl font-serif text-[#292319]">
+            Login
+          </h2>
+
+          <p className="text-xs text-[#999080] mt-3">
+            Sign in to continue your beauty journey.
+          </p>
+
+        </div>
+
+        {/* ERROR MESSAGE */}
         {error && (
-          <p className="text-red-500 text-center text-sm mb-4">{error}</p>
+          <div className="text-red-600 bg-red-50 border border-red-200 rounded-lg text-center text-sm p-3 mb-5">
+            {error}
+          </div>
         )}
 
         {/* LOGIN FORM */}
-        <form onSubmit={handleLogin}>
+        <form onSubmit={handleLogin} className="space-y-5">
+
           {/* EMAIL */}
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="w-full border border-gray-300 rounded-lg px-4 py-3 mb-4 outline-none focus:border-[#f84ea0]"
-          />
+          <div>
+            <label className="block text-[#51483a] text-xs font-semibold mb-2 tracking-wide">
+              EMAIL ADDRESS
+            </label>
+
+            <input
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={loading}
+              autoComplete="email"
+              className={inputClass}
+            />
+          </div>
 
           {/* PASSWORD */}
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="w-full border border-gray-300 rounded-lg px-4 py-3 mb-4 outline-none focus:border-[#f84ea0]"
-          />
+          <div>
+            <label className="block text-[#51483a] text-xs font-semibold mb-2 tracking-wide">
+              PASSWORD
+            </label>
+
+            <input
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              disabled={loading}
+              autoComplete="current-password"
+              className={inputClass}
+            />
+          </div>
 
           {/* LOGIN BUTTON */}
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#f84ea0] text-black font-semibold py-3 rounded-lg hover:bg-pink-500 disabled:opacity-50"
+            className="w-full py-4 mt-3 bg-[#89672f] text-white text-sm font-semibold tracking-wider rounded-full hover:bg-[#705124] active:scale-[0.98] transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? "Logging in..." : "Login"}
+            {loading ? "LOGGING IN..." : "LOGIN TO YOUR ACCOUNT"}
           </button>
+
         </form>
 
-        {/* REGISTER LINK */}
-        <p className="text-center text-sm text-gray-500 mt-6">
-          Don't have an account?{" "}
-          <Link to="/Register" className="text-[#f84ea0] font-semibold">
-            Register
+        {/* FORGOT PASSWORD */}
+        <div className="text-center mt-4">
+
+          <Link
+            to="/forgot-password"
+            className="text-[#89672f] text-sm font-medium hover:underline transition"
+          >
+            Forgot password?
           </Link>
+
+        </div>
+
+        {/* REGISTER LINK */}
+        <div className="text-center mt-7">
+
+          <p className="text-[#8a8173] text-xs sm:text-sm">
+            Don't have an account?{" "}
+
+            <Link
+              to="/Register"
+              className="text-[#89672f] font-semibold hover:underline"
+            >
+              Create Account
+            </Link>
+
+          </p>
+
+        </div>
+
+        {/* FOOTER */}
+        <p className="text-center text-[#aaa398] text-[10px] tracking-wide mt-9">
+          © 2026 Cosmetopia. All rights reserved.
         </p>
+
       </div>
     </div>
   );

@@ -1,22 +1,8 @@
-import {
-  useEffect,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
-
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import API from "../api/axios";
-
-import {
-  getCart,
-  type CartItem,
-} from "../utils/cart";
-
-// ==========================================
-// ADDRESS INTERFACE
-// ==========================================
+import type { CartItem } from "../utils/cart";
 
 interface Address {
   fullName: string;
@@ -27,23 +13,20 @@ interface Address {
   pincode: string;
 }
 
-// ==========================================
-// CHECKOUT COMPONENT
-// ==========================================
+interface CheckoutData {
+  address: Address;
+  paymentMethod: string;
+}
 
-function Checkout() {
+function Cart() {
   const navigate = useNavigate();
 
-  // ==========================================
-  // CART
-  // ==========================================
+  // React Query Client
+  const queryClient = useQueryClient();
 
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const token = localStorage.getItem("token");
 
-  // ==========================================
-  // ADDRESS
-  // ==========================================
-
+  // Address State
   const [address, setAddress] = useState<Address>({
     fullName: "",
     phone: "",
@@ -53,490 +36,369 @@ function Checkout() {
     pincode: "",
   });
 
-  // ==========================================
-  // PAYMENT
-  // ==========================================
-
+  // Payment Method State
   const [paymentMethod, setPaymentMethod] = useState("COD");
 
-  // ==========================================
-  // UI STATES
-  // ==========================================
-
-  const [loading, setLoading] = useState(false);
+  // Error and Success Messages
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // ==========================================
-  // LOAD CART
-  // ==========================================
+  // --------------------------------
+  // 1. GET CART DATA USING useQuery
+  // --------------------------------
+
+  const {
+    data: cart = [],
+    isLoading,
+    isError,
+  } = useQuery<CartItem[]>({
+    queryKey: ["cart"],
+
+    queryFn: async () => {
+      const response = await API.get("/Cart", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      return response.data;
+    },
+
+    enabled: !!token,
+  });
+
+  // --------------------------------
+  // CHECKOUT API USING useMutation
+  // --------------------------------
+
+  const checkoutMutation = useMutation({
+    mutationFn: async (checkoutData: CheckoutData) => {
+      const currentToken = localStorage.getItem("token");
+
+      const response = await API.post("/Checkout", checkoutData, {
+        headers: {
+          Authorization: `Bearer ${currentToken}`,
+        },
+      });
+
+      return response.data;
+    },
+
+    // API SUCCESS
+    onSuccess: (data) => {
+      console.log("Checkout Successful:", data);
+
+      setSuccess("Order placed successfully!");
+      setError("");
+
+      // Clear Local Cart
+      localStorage.removeItem("cart");
+
+      // Update Navbar Cart
+      window.dispatchEvent(new Event("cartUpdated"));
+
+      // Refresh Cart Query
+      queryClient.invalidateQueries({
+        queryKey: ["cart"],
+      });
+
+      // Navigate to Order Page
+      setTimeout(() => {
+        navigate("/Order");
+      }, 1000);
+    },
+
+    // API ERROR
+    onError: (err: any) => {
+      console.error("Checkout Error:", err);
+
+      console.error("Backend Response:", err?.response?.data);
+
+      if (err?.response?.data?.errors) {
+        console.error("Validation Errors:", err.response.data.errors);
+      }
+
+      setError(
+        err?.response?.data?.message || "Checkout failed. Please try again.",
+      );
+
+      setSuccess("");
+    },
+  });
+
+  // --------------------------------
+  // 3. REDIRECT IF TOKEN NOT AVAILABLE
+  // --------------------------------
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-
     if (!token) {
       navigate("/Login");
-      return;
     }
+  }, [token, navigate]);
 
-    const localCart = getCart();
+  // --------------------------------
+  // 4. HANDLE ADDRESS INPUT
+  // --------------------------------
 
-    console.log("Checkout Cart:", localCart);
-
-    if (localCart.length === 0) {
-      navigate("/Cart");
-      return;
-    }
-
-    setCart(localCart);
-  }, [navigate]);
-
-  // ==========================================
-  // INPUT CHANGE
-  // ==========================================
-
-  const handleChange = (
-    e: ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
-    setAddress((previous) => ({
-      ...previous,
+    setAddress((prev) => ({
+      ...prev,
       [name]: value,
     }));
   };
 
-  // ==========================================
-  // TOTAL
-  // ==========================================
+  // --------------------------------
+  // 5. CALCULATE TOTAL
+  // --------------------------------
 
-  const total = cart.reduce(
-    (sum, item) =>
-      sum + item.price * item.quantity,
-    0
-  );
+  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  // ==========================================
-  // CHECKOUT
-  // ==========================================
+  // --------------------------------
+  // 6. HANDLE CHECKOUT
+  // --------------------------------
 
-  const handleCheckout = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
+  const handleCheckout = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
     setSuccess("");
 
-    // ==========================================
-    // CHECK TOKEN
-    // ==========================================
+    const currentToken = localStorage.getItem("token");
 
-    const token = localStorage.getItem("token");
-
-    if (!token) {
+    // Check Token
+    if (!currentToken) {
       navigate("/Login");
       return;
     }
 
-    // ==========================================
-    // CHECK CART
-    // ==========================================
-
+    // Check Cart
     if (cart.length === 0) {
       setError("Your cart is empty.");
       return;
     }
 
-    // ==========================================
-    // VALIDATE NAME
-    // ==========================================
-
-    if (!address.fullName.trim()) {
-      setError("Please enter your full name.");
+    // Address Validation
+    if (
+      !address.fullName.trim() ||
+      !address.phone.trim() ||
+      !address.addressLine.trim() ||
+      !address.city.trim() ||
+      !address.state.trim() ||
+      !address.pincode.trim()
+    ) {
+      setError("Please fill all address fields.");
       return;
     }
 
-    // ==========================================
-    // VALIDATE PHONE
-    // ==========================================
-
-    if (!/^[0-9]{10}$/.test(address.phone.trim())) {
+    // Phone Validation
+    if (!/^[0-9]{10}$/.test(address.phone)) {
       setError("Please enter a valid 10-digit phone number.");
       return;
     }
 
-    // ==========================================
-    // VALIDATE ADDRESS
-    // ==========================================
-
-    if (!address.addressLine.trim()) {
-      setError("Please enter your address.");
-      return;
-    }
-
-    // ==========================================
-    // VALIDATE CITY
-    // ==========================================
-
-    if (!address.city.trim()) {
-      setError("Please enter your city.");
-      return;
-    }
-
-    // ==========================================
-    // VALIDATE STATE
-    // ==========================================
-
-    if (!address.state.trim()) {
-      setError("Please enter your state.");
-      return;
-    }
-
-    // ==========================================
-    // VALIDATE PINCODE
-    // ==========================================
-
-    if (!/^[0-9]{6}$/.test(address.pincode.trim())) {
+    // Pincode Validation
+    if (!/^[0-9]{6}$/.test(address.pincode)) {
       setError("Please enter a valid 6-digit pincode.");
       return;
     }
 
-    try {
-      setLoading(true);
+    // Checkout Payload
+    const checkoutData: CheckoutData = {
+      address: {
+        fullName: address.fullName,
+        phone: address.phone,
+        addressLine: address.addressLine,
+        city: address.city,
+        state: address.state,
+        pincode: address.pincode,
+      },
 
-      // ==========================================
-      // EXACT BACKEND PAYLOAD
-      // ==========================================
+      paymentMethod: paymentMethod,
+    };
 
-      const checkoutData = {
-        address: {
-          fullName: address.fullName.trim(),
-          phone: address.phone.trim(),
-          addressLine: address.addressLine.trim(),
-          city: address.city.trim(),
-          state: address.state.trim(),
-          pincode: address.pincode.trim(),
-        },
-        paymentMethod: paymentMethod,
-      };
+    console.log("Checkout Data:", checkoutData);
 
-      // ==========================================
-      // DEBUG
-      // ==========================================
-
-      console.log(
-        "Checkout Request:",
-        JSON.stringify(checkoutData, null, 2)
-      );
-
-      // ==========================================
-      // SEND REQUEST
-      // ==========================================
-
-      const response = await API.post(
-        "/Checkout",
-        checkoutData
-      );
-
-      // ==========================================
-      // SUCCESS
-      // ==========================================
-
-      console.log(
-        "Checkout Response:",
-        response.data
-      );
-
-      setSuccess("Order placed successfully!");
-
-      // Clear local cart after successful order
-      localStorage.removeItem("cart");
-
-      window.dispatchEvent(
-        new Event("cartUpdated")
-      );
-
-      // Go to orders after 1 second
-      setTimeout(() => {
-        navigate("/Order");
-      }, 1000);
-
-    } catch (err: any) {
-      console.error(
-        "Checkout Error:",
-        err
-      );
-
-      // ==========================================
-      // SHOW BACKEND ERROR
-      // ==========================================
-
-      console.error(
-        "Backend Response:",
-        err?.response?.data
-      );
-
-      if (err?.response?.data?.errors) {
-        console.error(
-          "Validation Errors:",
-          err.response.data.errors
-        );
-      }
-
-      setError(
-        err?.response?.data?.message ||
-        "Checkout failed. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
+    // CALL MUTATION
+    checkoutMutation.mutate(checkoutData);
   };
 
-  // ==========================================
-  // UI
-  // ==========================================
+  // --------------------------------
+  // 7. LOADING UI
+  // --------------------------------
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <p className="text-xl">Loading Cart...</p>
+      </div>
+    );
+  }
+
+  // --------------------------------
+  // 8. ERROR UI
+  // --------------------------------
+
+  if (isError) {
+    return (
+      <div className="text-center py-10">
+        <p className="text-red-500">Unable to load cart.</p>
+      </div>
+    );
+  }
+
+  // --------------------------------
+  // 9. MAIN CHECKOUT UI
+  // --------------------------------
 
   return (
-    <div className="min-h-screen bg-pink-50 p-10">
+    <div className="min-h-screen bg-gray-50 py-10 px-4">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-3xl font-bold text-center mb-8">Checkout</h1>
 
-      <div className="max-w-4xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* ADDRESS FORM */}
 
-        <h1 className="text-3xl font-bold text-pink-600 mb-8">
-          Checkout
-        </h1>
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h2 className="text-xl font-semibold mb-5">Delivery Address</h2>
 
-        {/* ======================================
-            ERROR
-        ====================================== */}
+            <form onSubmit={handleCheckout}>
+              <div className="space-y-4">
+                <input
+                  type="text"
+                  name="fullName"
+                  placeholder="Full Name"
+                  value={address.fullName}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
 
-        {error && (
-          <div className="bg-red-100 text-red-600 p-4 rounded-lg mb-5">
-            {error}
-          </div>
-        )}
+                <input
+                  type="text"
+                  name="phone"
+                  placeholder="Phone Number"
+                  value={address.phone}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
 
-        {/* ======================================
-            SUCCESS
-        ====================================== */}
+                <input
+                  type="text"
+                  name="addressLine"
+                  placeholder="Address"
+                  value={address.addressLine}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
 
-        {success && (
-          <div className="bg-green-100 text-green-600 p-4 rounded-lg mb-5">
-            {success}
-          </div>
-        )}
+                <input
+                  type="text"
+                  name="city"
+                  placeholder="City"
+                  value={address.city}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
 
-        <form
-          onSubmit={handleCheckout}
-          className="bg-white p-8 rounded-xl shadow"
-        >
+                <input
+                  type="text"
+                  name="state"
+                  placeholder="State"
+                  value={address.state}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
 
-          {/* ======================================
-              ADDRESS
-          ====================================== */}
-
-          <h2 className="text-xl font-bold mb-5">
-            Delivery Address
-          </h2>
-
-          {/* FULL NAME */}
-
-          <div className="mb-4">
-            <label className="block font-semibold mb-2">
-              Full Name
-            </label>
-
-            <input
-              type="text"
-              name="fullName"
-              value={address.fullName}
-              onChange={handleChange}
-              placeholder="Enter full name"
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* PHONE */}
-
-          <div className="mb-4">
-            <label className="block font-semibold mb-2">
-              Phone
-            </label>
-
-            <input
-              type="text"
-              name="phone"
-              value={address.phone}
-              onChange={handleChange}
-              placeholder="Enter 10 digit phone number"
-              maxLength={10}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* ADDRESS */}
-
-          <div className="mb-4">
-            <label className="block font-semibold mb-2">
-              Address
-            </label>
-
-            <input
-              type="text"
-              name="addressLine"
-              value={address.addressLine}
-              onChange={handleChange}
-              placeholder="House No, Street, Area"
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* CITY */}
-
-          <div className="mb-4">
-            <label className="block font-semibold mb-2">
-              City
-            </label>
-
-            <input
-              type="text"
-              name="city"
-              value={address.city}
-              onChange={handleChange}
-              placeholder="Enter city"
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* STATE */}
-
-          <div className="mb-4">
-            <label className="block font-semibold mb-2">
-              State
-            </label>
-
-            <input
-              type="text"
-              name="state"
-              value={address.state}
-              onChange={handleChange}
-              placeholder="Enter state"
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* PINCODE */}
-
-          <div className="mb-6">
-            <label className="block font-semibold mb-2">
-              Pincode
-            </label>
-
-            <input
-              type="text"
-              name="pincode"
-              value={address.pincode}
-              onChange={handleChange}
-              placeholder="Enter 6 digit pincode"
-              maxLength={6}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-          </div>
-
-          {/* ======================================
-              PAYMENT
-          ====================================== */}
-
-          <h2 className="text-xl font-bold mb-4">
-            Payment Method
-          </h2>
-
-          <div className="mb-6">
-
-            <label className="flex items-center gap-3 border p-4 rounded-lg cursor-pointer">
-
-              <input
-                type="radio"
-                name="paymentMethod"
-                value="COD"
-                checked={paymentMethod === "COD"}
-                onChange={(e) =>
-                  setPaymentMethod(e.target.value)
-                }
-              />
-
-              <span>
-                Cash on Delivery
-              </span>
-
-            </label>
-
-          </div>
-
-          {/* ======================================
-              ORDER SUMMARY
-          ====================================== */}
-
-          <div className="border-t pt-5 mb-6">
-
-            <h2 className="text-xl font-bold mb-4">
-              Order Summary
-            </h2>
-
-            {cart.map((item) => (
-              <div
-                key={item.id}
-                className="flex justify-between mb-3"
-              >
-
-                <span>
-                  {item.name} × {item.quantity}
-                </span>
-
-                <span>
-                  ₹
-                  {(
-                    item.price * item.quantity
-                  ).toFixed(2)}
-                </span>
-
+                <input
+                  type="text"
+                  name="pincode"
+                  placeholder="Pincode"
+                  value={address.pincode}
+                  onChange={handleChange}
+                  className="w-full border rounded-lg p-3"
+                />
               </div>
-            ))}
 
-            <div className="border-t mt-4 pt-4 flex justify-between text-xl font-bold">
+              {/* PAYMENT METHOD */}
 
-              <span>
-                Total
-              </span>
+              <h2 className="text-xl font-semibold mt-6 mb-4">
+                Payment Method
+              </h2>
 
-              <span className="text-pink-600">
-                ₹{total.toFixed(2)}
-              </span>
+              <label className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="COD"
+                  checked={paymentMethod === "COD"}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                />
+                Cash on Delivery
+              </label>
 
-            </div>
+              {/* ERROR MESSAGE */}
 
+              {error && <p className="text-red-500 mt-4">{error}</p>}
+
+              {/* SUCCESS MESSAGE */}
+
+              {success && <p className="text-green-600 mt-4">{success}</p>}
+
+              {/* SUBMIT BUTTON */}
+
+              <button
+                type="submit"
+                disabled={checkoutMutation.isPending}
+                className="w-full bg-pink-600 text-white py-3 rounded-lg mt-6 hover:bg-pink-700 disabled:bg-gray-400"
+              >
+                {checkoutMutation.isPending
+                  ? "Placing Order..."
+                  : "Place Order"}
+              </button>
+            </form>
           </div>
 
-          {/* ======================================
-              BUTTON
-          ====================================== */}
+          {/* ORDER SUMMARY */}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-pink-500 hover:bg-pink-600 text-white py-3 rounded-lg font-semibold disabled:opacity-50"
-          >
-            {loading
-              ? "Placing Order..."
-              : "Place Order"}
-          </button>
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h2 className="text-xl font-semibold mb-5">Order Summary</h2>
 
-        </form>
+            {cart.length === 0 ? (
+              <p>Your cart is empty.</p>
+            ) : (
+              <div className="space-y-4">
+                {cart.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex justify-between border-b pb-3"
+                  >
+                    <div>
+                      <p className="font-medium">{item.name}</p>
 
+                      <p className="text-gray-500 text-sm">
+                        Quantity: {item.quantity}
+                      </p>
+                    </div>
+
+                    <p className="font-semibold">
+                      ₹{item.price * item.quantity}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-between mt-6 text-lg font-bold">
+              <span>Total Amount</span>
+
+              <span>₹{total}</span>
+            </div>
+          </div>
+        </div>
       </div>
-
     </div>
   );
 }
 
-export default Checkout;
+export default Cart;

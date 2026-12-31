@@ -1,4 +1,6 @@
-import  { useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
+
 import {
   Table,
   Button,
@@ -18,9 +20,7 @@ import {
 
 import API from "../api/axios";
 
-// ===============================
 // PRODUCT TYPE
-// ===============================
 interface Product {
   id: string;
   name: string;
@@ -30,14 +30,9 @@ interface Product {
 
 function AdminProducts() {
 
-  // ===============================
   // STATES
-  // ===============================
-
   const [products, setProducts] = useState<Product[]>([]);
-
   const [loading, setLoading] = useState(false);
-
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [editingProduct, setEditingProduct] =
@@ -45,15 +40,9 @@ function AdminProducts() {
 
   const [form] = Form.useForm();
 
-
-  // ===============================
   // GET PRODUCTS
-  // ===============================
-
   const getProducts = async () => {
-
     try {
-
       setLoading(true);
 
       const response = await API.get("/Product");
@@ -61,50 +50,28 @@ function AdminProducts() {
       setProducts(response.data);
 
     } catch (error) {
-
       console.log(error);
-
       message.error("Products load nahi ho rahe");
 
     } finally {
-
       setLoading(false);
-
     }
   };
 
-
-  // ===============================
   // PAGE LOAD
-  // ===============================
-
   useEffect(() => {
-
     getProducts();
-
   }, []);
 
-
-  // ===============================
-  // ADD PRODUCT BUTTON
-  // ===============================
-
+  // ADD PRODUCT
   const addProduct = () => {
-
     setEditingProduct(null);
-
     form.resetFields();
-
     setDrawerOpen(true);
   };
 
-
-  // ===============================
-  // EDIT PRODUCT BUTTON
-  // ===============================
-
+  // EDIT PRODUCT
   const editProduct = (product: Product) => {
-
     setEditingProduct(product);
 
     form.setFieldsValue({
@@ -116,18 +83,9 @@ function AdminProducts() {
     setDrawerOpen(true);
   };
 
-
-  // ===============================
   // ADD / UPDATE PRODUCT
-  // ===============================
-
-  const saveProduct = async (values: any) => {
-
+  const saveProduct = async (values: Product) => {
     try {
-
-      // =========================
-      // UPDATE
-      // =========================
 
       if (editingProduct) {
 
@@ -138,13 +96,7 @@ function AdminProducts() {
 
         message.success("Product updated successfully");
 
-      }
-
-      // =========================
-      // ADD
-      // =========================
-
-      else {
+      } else {
 
         await API.post(
           "/Product",
@@ -152,73 +104,55 @@ function AdminProducts() {
         );
 
         message.success("Product added successfully");
-
       }
 
-      // Close drawer
       setDrawerOpen(false);
-
-      // Clear form
       form.resetFields();
 
-      // Get latest products
-      getProducts();
+      await getProducts();
 
     } catch (error) {
-
       console.log(error);
-
       message.error("Something went wrong");
-
     }
   };
 
-
-  // ===============================
   // DELETE PRODUCT
-  // ===============================
-
   const deleteProduct = async (id: string) => {
-
     try {
 
-      await API.delete(
-        `/Product/${id}`
-      );
+      await API.delete(`/Product/${id}`);
 
       message.success("Product deleted successfully");
 
-      getProducts();
+      await getProducts();
 
     } catch (error) {
-
       console.log(error);
-
       message.error("Product delete nahi hua");
-
     }
   };
 
-
-  // ===============================
   // TABLE COLUMNS
-  // ===============================
-
   const columns = [
 
     {
       title: "Product Name",
       dataIndex: "name",
       key: "name",
+      width: 180,
     },
 
     {
       title: "Price",
       dataIndex: "price",
       key: "price",
+      width: 110,
 
       render: (price: number) => (
-        <>₹{price}</>
+        <span className="font-semibold text-pink-600">
+          ₹{price}
+        </span>
       ),
     },
 
@@ -226,37 +160,32 @@ function AdminProducts() {
       title: "Description",
       dataIndex: "description",
       key: "description",
+      width: 250,
     },
 
     {
       title: "Action",
       key: "action",
+      width: 190,
 
-      render: (_: any, product: Product) => (
+      render: (_: unknown, product: Product) => (
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
 
           {/* EDIT */}
-
           <Button
             type="primary"
             icon={<EditOutlined />}
-            onClick={() =>
-              editProduct(product)
-            }
+            onClick={() => editProduct(product)}
           >
             Edit
           </Button>
 
-
           {/* DELETE */}
-
           <Popconfirm
             title="Delete Product?"
             description="Are you sure you want to delete this product?"
-            onConfirm={() =>
-              deleteProduct(product.id)
-            }
+            onConfirm={() => deleteProduct(product.id)}
             okText="Yes"
             cancelText="No"
           >
@@ -271,54 +200,72 @@ function AdminProducts() {
           </Popconfirm>
 
         </div>
-
       ),
     },
   ];
 
-
-  // ===============================
   // UI
-  // ===============================
-
   return (
 
-    <div className="p-6">
+    <div className="min-h-screen w-full bg-pink-50 p-3 sm:p-5 md:p-6">
 
-      {/* ================= HEADER ================= */}
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
 
-      <div className="flex justify-between items-center mb-5">
+        <div>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800">
+            Product Dashboard
+          </h1>
 
-        <h1 className="text-2xl font-bold">
-          Product Dashboard
-        </h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+            Manage your Cosmetopia products
+          </p>
+        </div>
 
+        {/* ADD PRODUCT BUTTON */}
         <Button
           type="primary"
           icon={<PlusOutlined />}
           onClick={addProduct}
+          className="w-full sm:w-auto"
+          size="large"
         >
           Add Product
         </Button>
 
       </div>
 
+      {/* TABLE CONTAINER */}
+      <div className="bg-white rounded-xl shadow-sm p-3 sm:p-4 md:p-5 w-full min-w-0">
 
-      {/* ================= TABLE ================= */}
+        <div className="mb-4">
+          <h2 className="text-base sm:text-lg font-semibold text-gray-800">
+            All Products
+          </h2>
 
-      <Table
-        dataSource={products}
-        columns={columns}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          pageSize: 10,
-        }}
-      />
+          <p className="text-xs text-gray-500 mt-1">
+            Total Products: {products.length}
+          </p>
+        </div>
 
+        {/* RESPONSIVE TABLE */}
+        <Table
+          dataSource={products}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          scroll={{ x: 730 }}
+          pagination={{
+            pageSize: 10,
+            responsive: true,
+            showSizeChanger: false,
+          }}
+          size="middle"
+        />
 
-      {/* ================= DRAWER ================= */}
+      </div>
 
+      {/* RESPONSIVE DRAWER */}
       <Drawer
         title={
           editingProduct
@@ -326,25 +273,26 @@ function AdminProducts() {
             : "Add Product"
         }
 
-        width={450}
-
+        width="100%"
         open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
 
-        onClose={() =>
-          setDrawerOpen(false)
-        }
+        styles={{
+          wrapper: {
+            maxWidth: 450,
+          },
+          body: {
+            padding: "20px",
+          },
+        }}
 
         extra={
-
           <Button
             type="primary"
-            onClick={() =>
-              form.submit()
-            }
+            onClick={() => form.submit()}
           >
             Save
           </Button>
-
         }
       >
 
@@ -355,63 +303,52 @@ function AdminProducts() {
         >
 
           {/* PRODUCT NAME */}
-
           <Form.Item
             name="name"
             label="Product Name"
-
             rules={[
               {
                 required: true,
-                message:
-                  "Please enter product name",
+                message: "Please enter product name",
               },
             ]}
           >
-
             <Input
+              size="large"
               placeholder="Enter product name"
             />
-
           </Form.Item>
 
-
           {/* PRICE */}
-
           <Form.Item
             name="price"
             label="Price"
-
             rules={[
               {
                 required: true,
-                message:
-                  "Please enter price",
+                message: "Please enter price",
               },
             ]}
           >
-
             <InputNumber
               className="w-full"
+              size="large"
               min={0}
               placeholder="Enter price"
             />
-
           </Form.Item>
 
-
           {/* DESCRIPTION */}
-
           <Form.Item
             name="description"
             label="Description"
           >
-
             <Input.TextArea
               rows={4}
               placeholder="Enter description"
+              showCount
+              maxLength={500}
             />
-
           </Form.Item>
 
         </Form>
@@ -419,7 +356,6 @@ function AdminProducts() {
       </Drawer>
 
     </div>
-
   );
 }
 

@@ -18,7 +18,7 @@ export default function PieChartDefaultIndex({
   ];
 
   return (
-    <PieChart width={400} height={400}>
+    <PieChart width={310} height={280}>
       <Pie
         
         data={data}

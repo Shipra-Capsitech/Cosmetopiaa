@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import API from "../api/axios";
 
 interface UserProfileData {
@@ -18,83 +19,137 @@ interface UpdateUserPayload {
 
 function UserProfile() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [profile, setProfile] = useState<UserProfileData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string>("");
-
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-
+  const [isEditing, setIsEditing] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editForm, setEditForm] = useState<UpdateUserPayload>({
     name: "",
     email: "",
   });
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [updateLoading, setUpdateLoading] = useState<boolean>(false);
-  const [successMessage, setSuccessMessage] = useState<string>("");
+  const token = localStorage.getItem("token");
+  const storedUserId = localStorage.getItem("userId");
 
-  
-  // GET CURRENT USER
-  
+  // ==========================================
+  // 1. GET PROFILE - useQuery
+  // ==========================================
 
-  useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        setLoading(true);
-        setError("");
+  const {
+    data: profile,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<UserProfileData, Error>({
+    queryKey: ["userProfile", storedUserId],
 
-        const token = localStorage.getItem("token");
-        const storedUserId = localStorage.getItem("userId");
-
-        if (!token || !storedUserId) {
-          setError("Session expired. Please login again.");
-
-          setTimeout(() => {
-            navigate("/login");
-          }, 2000);
-
-          return;
-        }
-
-        const response = await API.get<UserProfileData>(
-          `/auth/GetMe?id=${storedUserId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token.trim()}`,
-            },
-          }
-        );
-
-        setProfile(response.data);
-
-        setEditForm({
-          name: response.data.username,
-          email: response.data.email,
-        });
-      } catch (err: any) {
-        console.error("Profile Fetch Error:", err);
-
-        const message =
-          err.response?.data?.message ||
-          err.response?.data ||
-          "Unable to load profile.";
-
-        setError(
-          typeof message === "string"
-            ? message
-            : "Unable to load profile."
-        );
-      } finally {
-        setLoading(false);
+    queryFn: async () => {
+      if (!token || !storedUserId) {
+        throw new Error("Session expired. Please login again.");
       }
-    };
 
-    fetchUserProfile();
-  }, [navigate]);
+      const response = await API.get<UserProfileData>(
+        `/auth/GetMe?id=${storedUserId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token.trim()}`,
+          },
+        }
+      );
 
-  
-  // EDIT FORM CHANGE
-  
+      return response.data;
+    },
+
+    enabled: !!token && !!storedUserId,
+  });
+
+  // Update edit form when profile data arrives
+  useEffect(() => {
+    if (profile) {
+      setEditForm({
+        name: profile.username,
+        email: profile.email,
+      });
+    }
+  }, [profile]);
+
+  // Redirect if session is missing
+  useEffect(() => {
+    if (!token || !storedUserId) {
+      const timer = setTimeout(() => {
+        navigate("/login");
+      }, 2000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [token, storedUserId, navigate]);
+
+  // ==========================================
+  // 2. UPDATE PROFILE - useMutation
+  // ==========================================
+
+  const updateProfileMutation = useMutation({
+    mutationFn: async (updatedData: UpdateUserPayload) => {
+      if (!token || !storedUserId) {
+        throw new Error("Session expired. Please login again.");
+      }
+
+      const response = await API.put(
+        `/auth/UpdateMe/${storedUserId}`,
+        updatedData,
+        {
+          headers: {
+            Authorization: `Bearer ${token.trim()}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      return response.data;
+    },
+
+    onSuccess: (response, updatedData) => {
+      // Update React Query cache
+      queryClient.setQueryData<UserProfileData>(
+        ["userProfile", storedUserId],
+        (oldData) =>
+          oldData
+            ? {
+                ...oldData,
+                username: updatedData.name,
+                email: updatedData.email,
+              }
+            : oldData
+      );
+
+      // Update localStorage username
+      localStorage.setItem("userName", updatedData.name);
+
+      setSuccessMessage(
+        response?.message || "Profile updated successfully!"
+      );
+
+      setIsEditing(false);
+
+      // Refresh profile data from backend
+      queryClient.invalidateQueries({
+        queryKey: ["userProfile", storedUserId],
+      });
+
+      setTimeout(() => {
+        setSuccessMessage("");
+      }, 4000);
+    },
+
+    onError: (err: any) => {
+      console.error("Profile Update Error:", err);
+    },
+  });
+
+  // ==========================================
+  // 3. FORM INPUT CHANGE
+  // ==========================================
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement>
@@ -107,88 +162,40 @@ function UserProfile() {
     }));
   };
 
-  
-  // UPDATE PROFILE
+  // ==========================================
+  // 4. HANDLE PROFILE UPDATE
+  // ==========================================
 
-  const handleProfileUpdate = async (e: FormEvent) => {
+  const handleProfileUpdate = (e: FormEvent) => {
     e.preventDefault();
+    setSuccessMessage("");
 
-    try {
-      setUpdateLoading(true);
-      setError("");
-      setSuccessMessage("");
-
-      const token = localStorage.getItem("token");
-      const storedUserId = localStorage.getItem("userId");
-
-      if (!token || !storedUserId) {
-        setError("Session expired. Please login again.");
-        return;
-      }
-
-    const response = await API.put(
-  `/auth/UpdateMe/${storedUserId}`,
-  editForm,
-  {
-    headers: {
-      Authorization: `Bearer ${token.trim()}`,
-      "Content-Type": "application/json",
-    },
-  }
-);
-      // Update frontend profile immediately
-      setProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              username: editForm.name,
-              email: editForm.email,
-            }
-          : null
-      );
-
-      // Update localStorage username if you are using it
-      localStorage.setItem("userName", editForm.name);
-
-      setSuccessMessage(
-        response.data?.message || "Profile updated successfully!"
-      );
-
-      setIsEditing(false);
-
-      setTimeout(() => {
-        setSuccessMessage("");
-      }, 4000);
-    } catch (err: any) {
-      console.error("Profile Update Error:", err);
-
-      const message =
-        err.response?.data?.message ||
-        err.response?.data || 
-        "Unable to update profile.";
-
-      setError(
-        typeof message === "string"
-          ? message
-          : "Unable to update profile."
-      );
-    } finally {
-      setUpdateLoading(false);
-    }
+    updateProfileMutation.mutate(editForm);
   };
-  // LOGOUT
+
+  // ==========================================
+  // 5. LOGOUT
+  // ==========================================
+
   const handleGlobalLogout = () => {
     localStorage.clear();
-    window.location.href = "/login";
-  };
-  // LOADING
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-pink-50">
-        <div className="text-center">
-          <div className="w-10 h-10 border-4 border-pink-200 border-t-pink-500 rounded-full animate-spin mx-auto"></div>
 
-          <p className="mt-4 text-gray-600 font-medium">
+    queryClient.clear();
+
+    navigate("/login");
+  };
+
+  // ==========================================
+  // 6. LOADING
+  // ==========================================
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f8f4e9] px-4">
+        <div className="text-center">
+          <div className="w-10 h-10 border-4 border-[#ded5c5] border-t-[#89652d] rounded-full animate-spin mx-auto"></div>
+
+          <p className="mt-4 text-[#665e52] font-medium">
             Loading profile...
           </p>
         </div>
@@ -196,244 +203,309 @@ function UserProfile() {
     );
   }
 
+  // ==========================================
+  // 7. ERROR
+  // ==========================================
+
+  const errorMessage = isError
+    ? (error as any)?.response?.data?.message ||
+      (error as any)?.response?.data ||
+      error.message ||
+      "Unable to load profile."
+    : !token || !storedUserId
+      ? "Session expired. Please login again."
+      : updateProfileMutation.isError
+        ? (updateProfileMutation.error as any)?.response?.data?.message ||
+          (updateProfileMutation.error as any)?.response?.data ||
+          updateProfileMutation.error.message ||
+          "Unable to update profile."
+        : "";
+
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-pink-50/50 via-white to-pink-50/30 font-sans antialiased">
+    <div className="min-h-screen bg-[#f8f4e9] text-[#30271d] font-sans">
 
-      {/*SIDEBAR*/}
-
-         <div className="w-64 bg-white min-h-screen p-6 shadow-md">
-
-        {/* LOGO */}
+      {/* MOBILE HEADER */}
+      <header className="lg:hidden bg-[#fffdf7] border-b-4 border-[#89652d] px-5 py-4 flex justify-between items-center">
         <Link to="/">
-          <h1 className="text-3xl font-bold italic text-pink-500">
+          <h1 className="text-2xl font-extrabold italic text-[#89652d]">
             Cosmetopia
           </h1>
         </Link>
 
-        {/* MENU */}
-        <div className="mt-10 space-y-3">
+        <button
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="text-2xl text-[#30271d] px-2"
+          aria-label="Toggle navigation"
+        >
+          {sidebarOpen ? "✕" : "☰"}
+        </button>
+      </header>
 
-          <Link
-            to="/user"
-            className="block bg-pink-500 text-white px-4 py-3 rounded-lg"
-          >
-            My Orders
+      <div className="flex min-h-screen">
+
+        {/* SIDEBAR */}
+        <aside
+          className={`
+          fixed lg:sticky top-0 left-0 z-40
+          w-64 h-screen bg-[#fffdf7]
+          border-r-4 border-[#89652d]
+          p-5
+          transform transition-transform duration-300
+          lg:translate-x-0 lg:flex-shrink-0
+          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
+        `}
+        >
+          <Link to="/" onClick={() => setSidebarOpen(false)}>
+            <h1 className="text-3xl font-extrabold italic text-[#89652d]">
+              Cosmetopia
+            </h1>
           </Link>
 
-          <Link
-            to="/UserProfile"
-            className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300"
-          >
-            Profile
-          </Link>
+          {/* MENU */}
+          <div className="mt-10 space-y-3">
 
-          <Link to ="/" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-pink-300">Products</Link>
+            <Link
+              to="/user"
+              onClick={() => setSidebarOpen(false)}
+              className="block px-4 py-3 rounded-xl text-[#30271d] font-medium transition-all hover:bg-[#f5ead8] hover:text-[#89652d]"
+            >
+              My Orders
+            </Link>
 
-         <Link to ="/login" className="block text-gray-600 px-4 py-3 rounded-lg hover:text-red-500" > 
-          Logout 
-          
-          </Link>
-        </div>
+            <Link
+              to="/UserProfile"
+              onClick={() => setSidebarOpen(false)}
+              className="block px-4 py-3 rounded-xl bg-[#89652d] text-white font-semibold border border-[#89652d] shadow-[3px_3px_0px_#ded5c5]"
+            >
+              Profile
+            </Link>
 
-      </div>
+            <Link
+              to="/"
+              onClick={() => setSidebarOpen(false)}
+              className="block px-4 py-3 rounded-xl text-[#30271d] font-medium transition-all hover:bg-[#f5ead8] hover:text-[#89652d]"
+            >
+              Products
+            </Link>
 
-      {/*  MAIN */}
+            <button
+              onClick={handleGlobalLogout}
+              className="block w-full text-left px-4 py-3 rounded-xl text-[#30271d] font-medium transition-all hover:bg-red-50 hover:text-red-500"
+            >
+              Logout
+            </button>
 
-      <main className="flex-1 p-8 lg:p-12 max-w-5xl">
-
-        {/* HEADER */}
-
-        <header className="mb-10">
-          <h2 className="text-3xl font-extrabold text-gray-900">
-            Account Overview
-          </h2>
-
-          <p className="text-gray-500 mt-1">
-            Manage your profile information.
-          </p>
-        </header>
-
-        {/* ERROR */}
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl max-w-2xl mb-6">
-            {error}
           </div>
+        </aside>
+
+        {/* MOBILE OVERLAY */}
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 bg-[#30271d]/40 z-30 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
         )}
 
-        {/* SUCCESS */}
+        {/* MAIN CONTENT */}
+        <main
+          className="flex-1 min-w-0 p-5 sm:p-8 lg:p-10
+        bg-[#f8f4e9]
+        bg-[radial-gradient(#ded5c5_0.7px,transparent_0.7px)]
+        bg-[size:14px_14px]"
+        >
 
-        {successMessage && (
-          <div className="bg-green-50 border border-green-200 text-green-700 px-5 py-4 rounded-xl max-w-2xl mb-6">
-            {successMessage}
-          </div>
-        )}
+          <div className="max-w-5xl">
 
-        {/* PROFILE CARD */}
+            {/* PAGE HEADER */}
+            <header className="mb-8">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#30271d]">
+                Account Overview
+              </h2>
 
-        {profile && (
-          <div className="bg-white rounded-2xl border border-pink-100 shadow-lg p-8 max-w-2xl">
+              <p className="text-[#665e52] mt-2 text-sm sm:text-base">
+                Manage your profile information.
+              </p>
+            </header>
 
-            {/* PROFILE HEADER */}
-
-            <div className="flex items-center justify-between pb-6 mb-6 border-b border-gray-100">
-
-              <div className="flex items-center space-x-4">
-
-                {/* AVATAR */}
-
-                <div className="w-14 h-14 bg-pink-500 rounded-2xl flex items-center justify-center text-white text-xl font-bold uppercase">
-                  {profile.username?.charAt(0) || "U"}
-                </div>
-
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">
-                    {profile.username}
-                  </h3>
-
-                  <p className="text-gray-500 text-sm">
-                    Customer Account
-                  </p>
-                </div>
-
+            {/* ERROR MESSAGE */}
+            {errorMessage && (
+              <div className="bg-red-50 border border-red-300 text-red-700 px-5 py-4 rounded-xl max-w-2xl mb-6">
+                {typeof errorMessage === "string"
+                  ? errorMessage
+                  : "Something went wrong."}
               </div>
+            )}
 
-              {/* EDIT BUTTON */}
+            {/* SUCCESS MESSAGE */}
+            {successMessage && (
+              <div className="bg-[#e5f6e9] border border-green-300 text-green-700 px-5 py-4 rounded-xl max-w-2xl mb-6">
+                {successMessage}
+              </div>
+            )}
 
-              {!isEditing && (
-                <button
-                  onClick={() => {
-                    setIsEditing(true);
-                    setError("");
-                    setSuccessMessage("");
-                  }}
-                  className="px-5 py-2 bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition"
-                >
-                  Edit Profile
-                </button>
-              )}
+            {/* PROFILE CARD */}
+            {profile && (
+              <div className="bg-[#fffdf7] border border-[#89652d] rounded-2xl shadow-[6px_6px_0px_#89652d] p-5 sm:p-7 md:p-8 w-full max-w-3xl">
 
-            </div>
+                {/* CARD HEADER */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 pb-6 mb-6 border-b border-[#ded5c5]">
 
-            {/* EDIT MODE */}
+                  <div className="flex items-center gap-4 min-w-0">
 
-            {isEditing ? (
-              <form onSubmit={handleProfileUpdate} className="space-y-5">
+                    {/* AVATAR */}
+                    <div className="w-14 h-14 rounded-full bg-[#f5ead8] border border-[#89652d] flex items-center justify-center text-[#89652d] text-xl font-bold uppercase flex-shrink-0">
+                      {profile.username?.charAt(0) || "U"}
+                    </div>
 
-                {/* NAME */}
+                    <div className="min-w-0">
+                      <h3 className="text-xl font-bold text-[#30271d] break-words">
+                        {profile.username}
+                      </h3>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Name
-                  </label>
+                      <p className="text-sm text-[#665e52]">
+                        Customer Account
+                      </p>
+                    </div>
 
-                  <input
-                    type="text"
-                    name="name"
-                    value={editForm.name}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full border border-gray-200 rounded-lg px-4 py-3 outline-none focus:border-pink-500"
-                  />
+                  </div>
+
+                  {/* EDIT BUTTON */}
+                  {!isEditing && (
+                    <button
+                      onClick={() => {
+                        setIsEditing(true);
+                        setSuccessMessage("");
+                        updateProfileMutation.reset();
+                      }}
+                      className="w-full sm:w-auto px-6 py-3 bg-[#89652d] text-white font-semibold rounded-xl border border-[#89652d] shadow-[3px_3px_0px_#ded5c5] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_#ded5c5] transition-all"
+                    >
+                      Edit Profile
+                    </button>
+                  )}
+
                 </div>
 
-                {/* EMAIL */}
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Email
-                  </label>
-
-                  <input
-                    type="email"
-                    name="email"
-                    value={editForm.email}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full border border-gray-200 rounded-lg px-4 py-3 outline-none focus:border-pink-500"
-                  />
-                </div>
-
-                {/* BUTTONS */}
-
-                <div className="flex gap-3 pt-3">
-
-                  <button
-                    type="submit"
-                    disabled={updateLoading}
-                    className="px-6 py-3 bg-pink-500 text-white rounded-lg hover:bg-pink-600 disabled:opacity-50"
+                {/* EDIT MODE */}
+                {isEditing ? (
+                  <form
+                    onSubmit={handleProfileUpdate}
+                    className="space-y-5"
                   >
-                    {updateLoading
-                      ? "Saving..."
-                      : "Save Changes"}
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditing(false);
+                    {/* NAME */}
+                    <div>
+                      <label className="block text-sm font-semibold text-[#30271d] mb-2">
+                        Name
+                      </label>
 
-                      setEditForm({
-                        name: profile.username,
-                        email: profile.email,
-                      });
-                    }}
-                    className="px-6 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                  >
-                    Cancel
-                  </button>
+                      <input
+                        type="text"
+                        name="name"
+                        value={editForm.name}
+                        onChange={handleInputChange}
+                        required
+                        className="w-full bg-[#fffdf7] border border-[#ded5c5] rounded-xl px-4 py-3 text-sm sm:text-base text-[#30271d] outline-none focus:border-[#89652d] focus:ring-2 focus:ring-[#f5ead8] transition"
+                      />
+                    </div>
 
-                </div>
-              </form>
-            ) : (
+                    {/* EMAIL */}
+                    <div>
+                      <label className="block text-sm font-semibold text-[#30271d] mb-2">
+                        Email
+                      </label>
 
-              /*VIEW MODE */
+                      <input
+                        type="email"
+                        name="email"
+                        value={editForm.email}
+                        onChange={handleInputChange}
+                        required
+                        className="w-full bg-[#fffdf7] border border-[#ded5c5] rounded-xl px-4 py-3 text-sm sm:text-base text-[#30271d] outline-none focus:border-[#89652d] focus:ring-2 focus:ring-[#f5ead8] transition"
+                      />
+                    </div>
 
-              <div className="space-y-6">
+                    {/* BUTTONS */}
+                    <div className="flex flex-col sm:flex-row justify-end gap-4 pt-4">
 
-                {/* USERNAME */}
+                      <button
+                        type="submit"
+                        disabled={updateProfileMutation.isPending}
+                        className="px-7 py-3 bg-[#89652d] text-white font-semibold rounded-xl border border-[#89652d] shadow-[3px_3px_0px_#ded5c5] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_#ded5c5] transition-all disabled:opacity-50"
+                      >
+                        {updateProfileMutation.isPending
+                          ? "Saving..."
+                          : "Save Changes"}
+                      </button>
 
-                <div>
-                  <p className="text-sm text-gray-500">
-                    Username
-                  </p>
+                      <button
+                        type="button"
+                        disabled={updateProfileMutation.isPending}
+                        onClick={() => {
+                          setIsEditing(false);
 
-                  <p className="text-lg font-semibold text-gray-900 mt-1">
-                    {profile.username}
-                  </p>
-                </div>
+                          setEditForm({
+                            name: profile.username,
+                            email: profile.email,
+                          });
 
-                {/* EMAIL */}
+                          updateProfileMutation.reset();
+                        }}
+                        className="px-7 py-3 bg-[#f0e8d7] text-[#30271d] font-semibold rounded-xl border border-[#89652d] hover:bg-[#ded5c5] transition-all"
+                      >
+                        Cancel
+                      </button>
 
-                <div>
-                  <p className="text-sm text-gray-500">
-                    Email
-                  </p>
+                    </div>
+                  </form>
 
-                  <p className="text-lg font-semibold text-gray-900 mt-1">
-                    {profile.email}
-                  </p>
-                </div>
+                ) : (
 
-                {/* USER ID */}
+                  /* VIEW MODE */
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
-                <div>
-                  <p className="text-sm text-gray-500">
-                    User ID
-                  </p>
+                    {/* USERNAME */}
+                    <div className="bg-[#f8f4e9] rounded-xl p-4 border border-[#ded5c5]">
+                      <p className="text-sm text-[#665e52] mb-2">
+                        Username
+                      </p>
 
-                  <p className="text-sm font-mono text-gray-700 mt-1 break-all">
-                    {profile.userId}
-                  </p>
-                </div>
+                      <p className="text-base sm:text-lg font-bold text-[#30271d] break-words">
+                        {profile.username}
+                      </p>
+                    </div>
+
+                    {/* EMAIL */}
+                    <div className="bg-[#f8f4e9] rounded-xl p-4 border border-[#ded5c5]">
+                      <p className="text-sm text-[#665e52] mb-2">
+                        Email
+                      </p>
+
+                      <p className="text-base sm:text-lg font-bold text-[#30271d] break-all">
+                        {profile.email}
+                      </p>
+                    </div>
+
+                    {/* USER ID */}
+                    <div className="bg-[#f8f4e9] rounded-xl p-4 border border-[#ded5c5] sm:col-span-2">
+                      <p className="text-sm text-[#665e52] mb-2">
+                        User ID
+                      </p>
+
+                      <p className="text-sm font-mono text-[#30271d] break-all">
+                        {profile.userId}
+                      </p>
+                    </div>
+
+                  </div>
+                )}
 
               </div>
             )}
 
           </div>
-        )}
+        </main>
 
-      </main>
+      </div>
     </div>
   );
 }

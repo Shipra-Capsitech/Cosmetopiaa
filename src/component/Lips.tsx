@@ -1,8 +1,8 @@
-
-import { useState, useEffect } from "react";
-import API from "../api/axios";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { message } from "antd";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import API from "../api/axios";
 
 // SORT TYPE
 type SortOption =
@@ -31,26 +31,56 @@ interface CartItem extends Product {
 }
 
 function Lips() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [addingProductId, setAddingProductId] =
-    useState<string | null>(null);
+  // ADDING PRODUCT LOADING STATE
+  const [addingProductId, setAddingProductId] = useState<string | null>(null);
 
-  // SEARCH
+  // =====================================
+  // GET LIPS PRODUCTS USING TANSTACK QUERY
+  // =====================================
+
+  const {
+    data: products = [],
+    isLoading: loading,
+    isError,
+    error,
+  } = useQuery<Product[]>({
+    queryKey: ["lipsProducts"],
+
+    queryFn: async () => {
+      const response = await API.get<Product[]>("/Product");
+
+      const lipsProducts = response.data.filter((product) =>
+        [
+          "lips",
+          "lipstick",
+          "lip gloss",
+          "lip balm",
+          "lip tint",
+          "lip liner",
+          "lip oil",
+        ].includes(product.category?.trim().toLowerCase()),
+      );
+
+      return lipsProducts;
+    },
+  });
+
+  // =====================================
+  // SEARCH, FILTER AND SORT STATES
+  // =====================================
+
   const [searchQuery, setSearchQuery] = useState("");
-
-  // FILTER STATES
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState<number>(5000);
-
-  // SORT STATES
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("featured");
 
   // SORT OPTIONS
+
   const sortOptions: { label: string; value: SortOption }[] = [
     { label: "Featured", value: "featured" },
     { label: "Most relevant", value: "relevant" },
@@ -60,69 +90,32 @@ function Lips() {
     { label: "Price, high to low", value: "price-desc" },
   ];
 
-  // GET SELECTED SORT LABEL
   const getSortLabel = () => {
     return (
-      sortOptions.find((option) => option.value === sortBy)?.label ||
-      "Featured"
+      sortOptions.find((option) => option.value === sortBy)?.label || "Featured"
     );
   };
 
-  // FETCH PRODUCTS FROM BACKEND
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await API.get<Product[]>("/Product");
-
-        const lipsProducts = response.data.filter((product) =>
-          [
-            "lips",
-            "lipstick",
-            "lip gloss",
-            "lip balm",
-            "lip tint",
-            "lip liner",
-            "lip oil",
-          ].includes(product.category?.trim().toLowerCase())
-        );
-
-        setProducts(lipsProducts);
-      } catch (error) {
-        console.error("Error fetching products:", error);
-        setError("Failed to load products");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
-
   // SEARCH, FILTER AND SORT PRODUCTS
+
   const filterProducts = products
     .filter((product) => {
-      // SEARCH FILTER
       const matchesSearch = product.name
         .toLowerCase()
         .includes(searchQuery.trim().toLowerCase());
 
-      // STOCK FILTER
       const matchesStock =
-        !inStockOnly ||
-        (product.stock !== false && (product.left ?? 0) > 0);
+        !inStockOnly || (product.stock !== false && (product.left ?? 0) > 0);
 
-      // PRICE FILTER
       const matchesPrice = product.price <= maxPrice;
 
       return matchesSearch && matchesStock && matchesPrice;
     })
     .sort((a, b) => {
       switch (sortBy) {
-        // ORIGINAL API ORDER
         case "featured":
           return 0;
 
-        // MOST RELEVANT
         case "relevant": {
           const query = searchQuery.trim().toLowerCase();
 
@@ -134,19 +127,15 @@ function Lips() {
           return Number(bStarts) - Number(aStarts);
         }
 
-        // A-Z
         case "az":
           return a.name.localeCompare(b.name);
 
-        // Z-A
         case "za":
           return b.name.localeCompare(a.name);
 
-        // LOW TO HIGH
         case "price-asc":
           return a.price - b.price;
 
-        // HIGH TO LOW
         case "price-desc":
           return b.price - a.price;
 
@@ -155,8 +144,20 @@ function Lips() {
       }
     });
 
+  // =====================================
   // ADD PRODUCT TO CART
+  // =====================================
+
   const handleAddToCart = async (product: Product) => {
+    const token = localStorage.getItem("token");
+
+    // CHECK LOGIN
+    if (!token) {
+      message.error("Please login before adding products to cart");
+      navigate("/Login");
+      return;
+    }
+
     try {
       setAddingProductId(product.id);
 
@@ -171,32 +172,38 @@ function Lips() {
       };
 
       // SAVE PRODUCT IN MONGODB
-      const response = await API.post("/Cart", cartData);
+      const response = await API.post("/Cart", cartData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       console.log("MongoDB Cart Response:", response.data);
 
       // GET EXISTING LOCAL CART
       const existingCart: CartItem[] = JSON.parse(
-        localStorage.getItem("cart") || "[]"
+        localStorage.getItem("cart") || "[]",
       );
 
       // CHECK EXISTING PRODUCT
       const existingProduct = existingCart.find(
-        (item) => item.id === product.id
+        (item) => item.id === product.id,
       );
 
       let updatedCart: CartItem[];
 
       if (existingProduct) {
+        // INCREASE QUANTITY
         updatedCart = existingCart.map((item) =>
           item.id === product.id
             ? {
                 ...item,
                 quantity: item.quantity + 1,
               }
-            : item
+            : item,
         );
       } else {
+        // ADD NEW PRODUCT
         updatedCart = [
           ...existingCart,
           {
@@ -209,6 +216,11 @@ function Lips() {
       // SAVE IN LOCAL STORAGE
       localStorage.setItem("cart", JSON.stringify(updatedCart));
 
+      // REFRESH BACKEND CART QUERY
+      await queryClient.invalidateQueries({
+        queryKey: ["cart"],
+      });
+
       // UPDATE NAVBAR CART COUNT
       window.dispatchEvent(new Event("cartUpdated"));
 
@@ -216,15 +228,15 @@ function Lips() {
     } catch (error: any) {
       console.error(
         "Add to cart error:",
-        error.response?.data || error.message
+        error.response?.data || error.message,
       );
 
       if (error.response?.status === 401) {
-        message.error("Please login before adding products to cart");
+        message.error("Session expired. Please login again.");
+        navigate("/Login");
       } else {
         message.error(
-          error.response?.data?.message ||
-            "Failed to save product in database"
+          error.response?.data?.message || "Failed to save product in database",
         );
       }
     } finally {
@@ -232,256 +244,237 @@ function Lips() {
     }
   };
 
+  // =====================================
   // CLEAR ALL FILTERS
+  // =====================================
+
   const clearFilters = () => {
     setInStockOnly(false);
     setMaxPrice(5000);
     setSearchQuery("");
   };
 
+  // =====================================
   // UI
+  // =====================================
+
   return (
-    <div className="min-h-screen bg-white text-black">
+  <div className="min-h-screen bg-[#f8f4e9] text-[#211c18]">
 
-      {/* OFFER BAR */}
-      <div className="h-[52px] bg-[#111111] flex items-center justify-center">
-        <p className="text-white text-sm font-semibold">
-          ✦ FREE GIFT ON ORDERS ABOVE ₹799 ✦
-        </p>
-      </div>
+    {/* HEADER */}
+    <section
+      className="px-6 md:px-[65px] py-12 md:py-[65px] border-b border-[#ded5c5]"
+      style={{
+        backgroundImage: "radial-gradient(#ded5c5 1px, transparent 1px)",
+        backgroundSize: "18px 18px",
+      }}
+    >
+      <Link
+        to="/"
+        className="text-sm font-semibold text-[#80602c] hover:text-[#f34e91] transition"
+      >
+        ← All products
+      </Link>
 
-      {/* NAVBAR */}
-      <nav className="h-[82px] border-b border-gray-200 flex items-center px-[265px]">
-        <div className="w-[260px]">
-          <h1 className="text-[31px] font-light tracking-[-2px]">
-            <Link
-              to="/"
-              className="text-3xl font-bold text-[#f84ea0] italic"
-            >
-              Cosmetopia
-            </Link>
-          </h1>
-        </div>
-      </nav>
+      <h1 className="text-5xl md:text-[65px] font-normal tracking-tight mt-6 leading-none font-serif">
+        All <span className="text-[#89652d] italic">lips</span>
+      </h1>
 
-      {/* MAIN */}
-      <main className="w-[1000px] mx-auto">
+      <p className="text-base md:text-[17px] mt-5 text-[#665e52]">
+        Glosses and lipsticks, all in one spot. Pick your pout.
+      </p>
+    </section>
 
-        {/* PAGE TITLE */}
-        <section className="pt-[12px]">
-          <h2 className="text-[31px] font-bold text-[#360099]">
-            Lips
-          </h2>
+    {/* PRODUCTS SECTION */}
+    <main className="px-6 md:px-[65px] py-12 md:py-[65px]">
 
-          <p className="text-[13px] text-gray-700 mt-1">
-            {filterProducts.length} Products
-          </p>
-        </section>
+      {/* FILTER AND SORT */}
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-10">
 
-        {/* FILTER AND SORT */}
-        <div className="mt-[49px] mb-[27px] flex justify-between items-center">
+        <button
+          onClick={() => setShowFilterPanel(!showFilterPanel)}
+          className="border border-[#89652d] rounded-full px-6 py-3 font-semibold text-[#30271d] hover:bg-[#89652d] hover:text-white transition-all duration-300"
+        >
+          ⚙ Filter
+        </button>
 
-          {/* FILTER BUTTON */}
+        <div className="relative">
           <button
-            onClick={() => setShowFilterPanel(!showFilterPanel)}
-            className="text-[15px] font-medium"
+            onClick={() => setShowSortDropdown(!showSortDropdown)}
+            className="border border-[#89652d] rounded-full px-6 py-3 font-semibold text-[#30271d] hover:bg-[#eee5d3] transition"
           >
-            ⚙ Filter
+            Sort by: {getSortLabel()} ⌄
           </button>
 
-          {/* SORT BUTTON */}
-          <div className="relative">
-            <button
-              onClick={() =>
-                setShowSortDropdown(!showSortDropdown)
-              }
-              className="text-[14px] border border-gray-300 px-4 py-2 rounded-md"
-            >
-              Sort by: {getSortLabel()} ⌄
-            </button>
+          {showSortDropdown && (
+            <div className="absolute right-0 top-full mt-2 w-[220px] bg-[#fffdf7] border border-[#ded5c5] rounded-2xl shadow-xl z-20 overflow-hidden">
 
-            {/* SORT DROPDOWN */}
-            {showSortDropdown && (
-              <div className="absolute right-0 top-full mt-2 w-[220px] bg-white border border-gray-200 shadow-lg z-20 rounded-md">
+              {sortOptions.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => {
+                    setSortBy(option.value);
+                    setShowSortDropdown(false);
+                  }}
+                  className="block w-full text-left px-5 py-3 text-sm text-[#30271d] hover:bg-[#f5ead8] transition"
+                >
+                  {option.label}
+                </button>
+              ))}
 
-                {sortOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => {
-                      setSortBy(option.value);
-                      setShowSortDropdown(false);
-                    }}
-                    className={`block w-full text-left px-4 py-3 text-[13px] hover:bg-pink-50 ${
-                      sortBy === option.value
-                        ? "text-pink-600 font-semibold"
-                        : "text-gray-700"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* FILTER PANEL */}
-        {showFilterPanel && (
-          <div className="border border-gray-200 rounded-md p-5 mb-6">
+      {/* FILTER PANEL */}
+      {showFilterPanel && (
+        <div className="border border-[#ded5c5] rounded-3xl p-6 md:p-8 mb-10 bg-[#fffdf7] shadow-sm">
 
-            <h3 className="font-semibold text-[16px] mb-4">
-              Filter Products
-            </h3>
+          <h3 className="font-serif text-2xl text-[#30271d] mb-6">
+            Filter Products
+          </h3>
 
-            {/* SEARCH */}
-            <div className="mb-5">
-              <label className="text-sm font-medium block mb-2">
-                Search Products
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search lip products..."
+            className="w-full border border-[#c9bda8] rounded-full px-5 py-3 bg-[#faf7ef] outline-none focus:border-[#89652d] transition"
+          />
+
+          <label className="flex items-center gap-3 mt-6 font-medium text-[#51483c]">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+              className="accent-[#89652d] w-4 h-4"
+            />
+            In stock only
+          </label>
+
+          <div className="mt-6">
+
+            <div className="flex justify-between text-[#51483c]">
+              <label className="font-semibold">
+                Maximum Price
               </label>
 
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search lip products..."
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm outline-none focus:border-pink-500"
-              />
+              <span className="font-bold text-[#89652d]">
+                ₹{maxPrice}
+              </span>
             </div>
 
-            {/* STOCK FILTER */}
-            <div className="mb-5">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={inStockOnly}
-                  onChange={(e) =>
-                    setInStockOnly(e.target.checked)
-                  }
-                  className="accent-pink-500"
+            <input
+              type="range"
+              min="0"
+              max="5000"
+              step="100"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              className="w-full accent-[#89652d] mt-4"
+            />
+          </div>
+
+          <button
+            onClick={clearFilters}
+            className="text-[#a64a62] underline font-semibold mt-6 hover:text-[#30271d] transition"
+          >
+            Clear Filters
+          </button>
+
+        </div>
+      )}
+
+      {/* LOADING */}
+      {loading && (
+        <p className="text-center py-16 font-medium text-[#80602c]">
+          Loading Lips products...
+        </p>
+      )}
+
+      {/* ERROR */}
+      {isError && (
+        <p className="text-center text-red-500 py-16">
+          {error instanceof Error
+            ? error.message
+            : "Failed to load Lips products"}
+        </p>
+      )}
+
+      {/* PRODUCT GRID */}
+      {!loading && !isError && filterProducts.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
+
+          {filterProducts.map((product) => (
+            <div
+              key={product.id}
+              className="bg-[#fffdf7] border border-[#e1d8c8] rounded-[25px] overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+            >
+
+              {/* PRODUCT IMAGE */}
+              <div className="relative h-[255px] bg-[#f0e8d7] flex items-center justify-center p-5">
+
+                <img
+                  src={product.image || product.imageUrl || ""}
+                  alt={product.name}
+                  className="w-full h-full object-contain hover:scale-105 transition-transform duration-500"
                 />
 
-                In stock only
-              </label>
-            </div>
-
-            {/* PRICE FILTER */}
-            <div>
-              <div className="flex justify-between mb-2">
-                <label className="text-sm font-medium">
-                  Maximum Price
-                </label>
-
-                <span className="text-sm font-semibold">
-                  ₹{maxPrice}
-                </span>
               </div>
 
-              <input
-                type="range"
-                min="0"
-                max="5000"
-                step="100"
-                value={maxPrice}
-                onChange={(e) =>
-                  setMaxPrice(Number(e.target.value))
-                }
-                className="w-full accent-pink-500"
-              />
-            </div>
+              {/* PRODUCT DETAILS */}
+              <div className="p-5">
 
-            {/* CLEAR FILTERS */}
-            <button
-              onClick={clearFilters}
-              className="text-sm text-pink-600 underline mt-4"
-            >
-              Clear Filters
-            </button>
+                <h3 className="text-[17px] font-bold text-[#30271d]">
+                  {product.name}
+                </h3>
 
-          </div>
-        )}
+                <p className="text-sm text-[#8a8174] mt-2">
+                  {product.category}
+                </p>
 
-        {/* LOADING */}
-        {loading && (
-          <p className="text-center mt-10">
-            Loading Lips products...
-          </p>
-        )}
+                <div className="flex justify-between items-center mt-6">
 
-        {/* ERROR */}
-        {error && (
-          <p className="text-center text-red-500 mt-10">
-            {error}
-          </p>
-        )}
-
-        {/* PRODUCT GRID */}
-        {!loading && !error && filterProducts.length > 0 && (
-          <div className="grid grid-cols-4 gap-[15px]">
-
-            {filterProducts.map((product) => (
-              <div
-                key={product.id}
-                className="border border-gray-200 bg-white overflow-hidden"
-              >
-
-                {/* PRODUCT IMAGE */}
-                <div className="h-[250px] bg-[#f5f5f5]">
-                  <img
-                    src={product.image || product.imageUrl || ""}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                {/* PRODUCT DETAILS */}
-                <div className="p-3">
-
-                  <h3 className="text-[14px] font-semibold">
-                    {product.name}
-                  </h3>
-
-                  <p className="text-[15px] font-bold mt-2">
+                  <span className="text-[22px] font-bold text-[#89652d]">
                     ₹{product.price}
-                  </p>
+                  </span>
 
-                  {/* ADD TO CART */}
                   <button
                     onClick={() => handleAddToCart(product)}
                     disabled={
                       addingProductId === product.id ||
                       product.stock === false ||
-                      (product.left !== undefined &&
-                        product.left <= 0)
+                      (product.left !== undefined && product.left <= 0)
                     }
-                    className="w-full h-[39px] bg-[#e83f83] hover:bg-[#d82f72] text-white font-semibold text-[13px] mt-4 rounded-[5px] disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    className="bg-[#89652d] border border-[#89652d] rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#30271d] hover:border-[#30271d] transition-all duration-300 disabled:bg-gray-400 disabled:border-gray-400 disabled:cursor-not-allowed"
                   >
                     {addingProductId === product.id
                       ? "ADDING..."
                       : product.stock === false ||
-                        (product.left !== undefined &&
-                          product.left <= 0)
-                      ? "OUT OF STOCK"
-                      : "ADD TO CART"}
+                          (product.left !== undefined && product.left <= 0)
+                        ? "SOLD OUT"
+                        : "Add to bag"}
                   </button>
 
                 </div>
               </div>
-            ))}
+            </div>
+          ))}
 
-          </div>
-        )}
+        </div>
+      )}
 
-        {/* NO PRODUCTS */}
-        {!loading && !error && filterProducts.length === 0 && (
-          <p className="text-center mt-10 text-gray-500">
-            No Lips products found.
-          </p>
-        )}
+      {/* NO PRODUCTS */}
+      {!loading && !isError && filterProducts.length === 0 && (
+        <p className="text-center py-20 text-[#8a8174] font-medium">
+          No Lips products found.
+        </p>
+      )}
 
-      </main>
-    </div>
-  );
+    </main>
+  </div>
+);
 }
 
 export default Lips;

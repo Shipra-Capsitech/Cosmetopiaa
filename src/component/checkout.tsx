@@ -1,17 +1,9 @@
+
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-
 import API from "../api/axios";
-
-import {
-  getCart,
-  type CartItem,
-} from "../utils/cart";
-
-// ==========================================
-// ADDRESS INTERFACE
-// ==========================================
+import { getCart, type CartItem } from "../utils/cart";
 
 interface Address {
   fullName: string;
@@ -22,23 +14,12 @@ interface Address {
   pincode: string;
 }
 
-// ==========================================
-// CHECKOUT COMPONENT
-// ==========================================
-
 function Checkout() {
   const navigate = useNavigate();
 
-  // ==========================================
-  // STATES
-  // ==========================================
-
   const [cart, setCart] = useState<CartItem[]>([]);
-
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState("");
-
   const [success, setSuccess] = useState("");
 
   const [address, setAddress] = useState<Address>({
@@ -50,211 +31,119 @@ function Checkout() {
     pincode: "",
   });
 
-  // Payment method
   const [paymentMethod, setPaymentMethod] = useState("COD");
-
-  // ==========================================
-  // LOAD CART
-  // ==========================================
 
   useEffect(() => {
     const token = localStorage.getItem("token");
 
-    // User must be logged in
     if (!token) {
       navigate("/Login");
       return;
     }
 
-    // Function to update cart
     const updateCart = () => {
       const currentCart = getCart();
-
       setCart(currentCart);
     };
 
-    // Load cart when page opens
     updateCart();
 
-    // Listen for cart changes
     window.addEventListener("cartUpdated", updateCart);
-
     window.addEventListener("storage", updateCart);
 
-    // Cleanup
     return () => {
       window.removeEventListener("cartUpdated", updateCart);
-
       window.removeEventListener("storage", updateCart);
     };
   }, [navigate]);
-
-  // ==========================================
-  // ADDRESS INPUT CHANGE
-  // ==========================================
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
     setAddress((previous) => ({
       ...previous,
-
       [name]: value,
     }));
   };
 
-  // ==========================================
-  // CALCULATE TOTAL
-  // ==========================================
-
   const totalAmount = cart.reduce(
-    (total, item) => {
-      return total + item.price * item.quantity;
-    },
+    (total, item) => total + item.price * item.quantity,
     0
   );
 
-  // ==========================================
-  // PLACE ORDER
-  // ==========================================
-
-  const handleCheckout = async (
-    e: FormEvent<HTMLFormElement>
-  ) => {
+  const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    // Clear old messages
     setError("");
-
     setSuccess("");
-
-    // ========================================
-    // CHECK LOGIN
-    // ========================================
 
     const token = localStorage.getItem("token");
 
     if (!token) {
       setError("Please login first");
-
       navigate("/Login");
-
       return;
     }
-
-    // ========================================
-    // CHECK CART
-    // ========================================
 
     if (cart.length === 0) {
       setError("Your cart is empty");
-
       return;
     }
-
-    // ========================================
-    // VALIDATE PHONE
-    // ========================================
 
     if (!/^[0-9]{10}$/.test(address.phone.trim())) {
       setError("Enter a valid 10-digit phone number");
-
       return;
     }
-
-    // ========================================
-    // VALIDATE PINCODE
-    // ========================================
 
     if (!/^[0-9]{6}$/.test(address.pincode.trim())) {
       setError("Enter a valid 6-digit pincode");
-
       return;
     }
 
-    // ========================================
-    // CHECK REQUIRED ADDRESS FIELDS
-    // ========================================
-
     if (!address.fullName.trim()) {
       setError("Please enter your full name");
-
       return;
     }
 
     if (!address.addressLine.trim()) {
       setError("Please enter your address");
-
       return;
     }
 
     if (!address.city.trim()) {
       setError("Please enter your city");
-
       return;
     }
 
     if (!address.state.trim()) {
       setError("Please enter your state");
-
       return;
     }
-
-    // ========================================
-    // START LOADING
-    // ========================================
 
     setLoading(true);
 
     try {
-      // ======================================
-      // CHECKOUT API
-      // ======================================
-
       const response = await API.post("/Checkout", {
         address: {
           fullName: address.fullName.trim(),
-
           phone: address.phone.trim(),
-
           addressLine: address.addressLine.trim(),
-
           city: address.city.trim(),
-
           state: address.state.trim(),
-
           pincode: address.pincode.trim(),
         },
-
-        // IMPORTANT:
-        // This was missing in your previous code
         paymentMethod: paymentMethod,
       });
-
-      // ======================================
-      // SUCCESS
-      // ======================================
 
       console.log("Order created:", response.data);
 
       setSuccess("Order placed successfully!");
 
-      // ======================================
-      // CLEAR LOCAL CART
-      // ======================================
-
       localStorage.removeItem("cart");
 
-      // Tell Navbar/Cart that cart changed
-      window.dispatchEvent(
-        new Event("cartUpdated")
-      );
+      window.dispatchEvent(new Event("cartUpdated"));
 
       setCart([]);
-
-      // ======================================
-      // GO TO USER PAGE
-      // ======================================
 
       setTimeout(() => {
         navigate("/User");
@@ -262,20 +151,9 @@ function Checkout() {
     } catch (err: unknown) {
       console.error("Checkout failed:", err);
 
-      // ======================================
-      // AXIOS ERROR
-      // ======================================
-
       if (axios.isAxiosError(err)) {
-        console.log(
-          "Status:",
-          err.response?.status
-        );
-
-        console.log(
-          "Backend Error:",
-          err.response?.data
-        );
+        console.log("Status:", err.response?.status);
+        console.log("Backend Error:", err.response?.data);
 
         const backendMessage =
           err.response?.data?.message ||
@@ -294,12 +172,9 @@ function Checkout() {
           );
 
           localStorage.removeItem("token");
-
           navigate("/Login");
         } else {
-          setError(
-            "Failed to place order. Please try again."
-          );
+          setError("Failed to place order. Please try again.");
         }
       } else {
         setError("Something went wrong.");
@@ -309,72 +184,78 @@ function Checkout() {
     }
   };
 
-  // ==========================================
-  // JSX
-  // ==========================================
+  const inputClass =
+    "w-full rounded-xl border border-[#d9cdb8] bg-[#fffdf7] px-4 py-3 text-[#30204b] placeholder:text-[#a69b89] outline-none transition focus:border-[#896a32] focus:ring-2 focus:ring-[#896a32]/15";
+
+  const labelClass =
+    "mb-2 block text-sm font-semibold tracking-wide text-[#30204b]";
 
   return (
-    <div className="min-h-screen bg-pink-50 py-10 px-8">
+    <div
+      className="min-h-screen bg-[#fffbed] px-4 py-10 text-[#30204b] sm:px-8"
+      style={{
+        backgroundImage:
+          "radial-gradient(#ded5c5 1px, transparent 1px)",
+        backgroundSize: "18px 18px",
+      }}
+    >
+      {/* PAGE HEADER */}
+      <div className="mx-auto mb-10 max-w-6xl text-center">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.35em] text-[#896a32]">
+          Cosmetopia
+        </p>
 
-      {/* ======================================
-          PAGE TITLE
-      ====================================== */}
+        <h1 className="font-serif text-4xl font-bold italic text-[#30204b] sm:text-5xl">
+          Checkout
+        </h1>
 
-      <h1 className="text-3xl font-bold text-pink-600 text-center mb-8">
-        Checkout
-      </h1>
+        <p className="mt-3 text-sm text-[#81745f]">
+          Almost there! Complete your order below.
+        </p>
 
-      {/* ======================================
-          ERROR MESSAGE
-      ====================================== */}
+        <div className="mx-auto mt-5 h-[2px] w-20 bg-[#896a32]" />
+      </div>
 
+      {/* ERROR MESSAGE */}
       {error && (
-        <div className="max-w-6xl mx-auto mb-5">
-          <p className="text-red-600 text-center bg-red-50 border border-red-200 rounded-lg p-3">
-            {error}
-          </p>
+        <div className="mx-auto mb-5 max-w-6xl rounded-xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-700 shadow-sm">
+          {error}
         </div>
       )}
 
-      {/* ======================================
-          SUCCESS MESSAGE
-      ====================================== */}
-
+      {/* SUCCESS MESSAGE */}
       {success && (
-        <div className="max-w-6xl mx-auto mb-5">
-          <p className="text-green-600 text-center bg-green-50 border border-green-200 rounded-lg p-3">
-            {success}
-          </p>
+        <div className="mx-auto mb-5 max-w-6xl rounded-xl border border-green-200 bg-green-50 p-4 text-center text-sm text-green-700 shadow-sm">
+          {success}
         </div>
       )}
 
-      {/* ======================================
-          MAIN GRID
-      ====================================== */}
+      {/* MAIN GRID */}
+      <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
 
-      <div className="max-w-6xl mx-auto grid grid-cols-2 gap-8">
-
-        {/* ====================================
-            DELIVERY ADDRESS
-        ==================================== */}
-
+        {/* DELIVERY ADDRESS */}
         <form
           id="checkout-form"
           onSubmit={handleCheckout}
-          className="bg-white p-8 rounded-xl shadow-md"
+          className="rounded-2xl border border-[#e2d7c4] bg-[#fffdf7] p-6 shadow-[0_8px_30px_rgba(48,32,75,0.07)] sm:p-8"
         >
+          <div className="mb-7 border-b border-[#e2d7c4] pb-5">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#896a32]">
+              Step 01
+            </p>
 
-          <h2 className="text-xl font-bold text-pink-600 mb-6">
-            Delivery Address
-          </h2>
+            <h2 className="font-serif text-2xl font-bold text-[#30204b]">
+              Delivery Address
+            </h2>
+
+            <p className="mt-2 text-sm text-[#81745f]">
+              Enter your details for a smooth delivery.
+            </p>
+          </div>
 
           {/* FULL NAME */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="fullName"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="fullName" className={labelClass}>
               Full Name
             </label>
 
@@ -385,18 +266,14 @@ function Checkout() {
               value={address.fullName}
               onChange={handleChange}
               required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
-              placeholder="Enter Full Name"
+              className={inputClass}
+              placeholder="Enter full name"
             />
           </div>
 
           {/* PHONE */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="phone"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="phone" className={labelClass}>
               Phone Number
             </label>
 
@@ -408,18 +285,14 @@ function Checkout() {
               onChange={handleChange}
               required
               maxLength={10}
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
+              className={inputClass}
               placeholder="Enter 10-digit phone number"
             />
           </div>
 
           {/* ADDRESS */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="addressLine"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="addressLine" className={labelClass}>
               Address
             </label>
 
@@ -430,18 +303,14 @@ function Checkout() {
               value={address.addressLine}
               onChange={handleChange}
               required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
-              placeholder="Enter Address"
+              className={inputClass}
+              placeholder="House number, street, area"
             />
           </div>
 
           {/* CITY */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="city"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="city" className={labelClass}>
               City
             </label>
 
@@ -452,18 +321,14 @@ function Checkout() {
               value={address.city}
               onChange={handleChange}
               required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
-              placeholder="Enter City"
+              className={inputClass}
+              placeholder="Enter city"
             />
           </div>
 
           {/* STATE */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="state"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="state" className={labelClass}>
               State
             </label>
 
@@ -474,18 +339,14 @@ function Checkout() {
               value={address.state}
               onChange={handleChange}
               required
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
-              placeholder="Enter State"
+              className={inputClass}
+              placeholder="Enter state"
             />
           </div>
 
           {/* PINCODE */}
-
-          <div className="mb-4">
-            <label
-              htmlFor="pincode"
-              className="block mb-2 font-medium"
-            >
+          <div className="mb-5">
+            <label htmlFor="pincode" className={labelClass}>
               Pincode
             </label>
 
@@ -497,120 +358,119 @@ function Checkout() {
               onChange={handleChange}
               required
               maxLength={6}
-              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-pink-500"
+              className={inputClass}
               placeholder="Enter 6-digit pincode"
             />
           </div>
 
-          {/* ==================================
-              PAYMENT METHOD
-          ================================== */}
+          {/* PAYMENT METHOD */}
+          <div className="mt-8 border-t border-[#e2d7c4] pt-6">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#896a32]">
+              Step 02
+            </p>
 
-          <h2 className="text-xl font-bold text-pink-600 mt-6 mb-4">
-            Payment Method
-          </h2>
+            <h2 className="mb-5 font-serif text-2xl font-bold text-[#30204b]">
+              Payment Method
+            </h2>
 
-          <label className="flex items-center gap-3 border border-gray-300 p-4 rounded-lg cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-4 rounded-xl border border-[#d9cdb8] bg-[#f7f1e5] p-4 transition hover:border-[#896a32]">
+              <input
+                type="radio"
+                name="payment"
+                value="COD"
+                checked={paymentMethod === "COD"}
+                onChange={(e) =>
+                  setPaymentMethod(e.target.value)
+                }
+                className="h-4 w-4 accent-[#896a32]"
+              />
 
-            <input
-              type="radio"
-              name="payment"
-              value="COD"
-              checked={paymentMethod === "COD"}
-              onChange={(e) =>
-                setPaymentMethod(e.target.value)
-              }
-            />
+              <div>
+                <span className="block font-semibold text-[#30204b]">
+                  Cash on Delivery
+                </span>
 
-            <span>Cash on Delivery</span>
-
-          </label>
-
+                <span className="mt-1 block text-xs text-[#81745f]">
+                  Pay when your order arrives.
+                </span>
+              </div>
+            </label>
+          </div>
         </form>
 
-        {/* ====================================
-            ORDER SUMMARY
-        ==================================== */}
+        {/* ORDER SUMMARY */}
+        <div className="h-fit rounded-2xl border border-[#e2d7c4] bg-[#fffdf7] p-6 shadow-[0_8px_30px_rgba(48,32,75,0.07)] sm:p-8">
+          <div className="mb-7 border-b border-[#e2d7c4] pb-5">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#896a32]">
+              Step 03
+            </p>
 
-        <div className="bg-white p-8 rounded-xl shadow-md h-fit">
+            <h2 className="font-serif text-2xl font-bold text-[#30204b]">
+              Order Summary
+            </h2>
 
-          <h2 className="text-xl font-bold text-pink-600 mb-6">
-            Order Summary
-          </h2>
+            <p className="mt-2 text-sm text-[#81745f]">
+              Review your items before placing the order.
+            </p>
+          </div>
 
           {/* EMPTY CART */}
-
           {cart.length === 0 ? (
-            <div className="text-center py-8">
+            <div className="py-10 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#eee4d0] text-3xl text-[#896a32]">
+                ♡
+              </div>
 
-              <p className="text-gray-500 mb-4">
+              <p className="mb-5 text-sm text-[#81745f]">
                 Your cart is empty.
               </p>
 
               <button
                 type="button"
                 onClick={() => navigate("/")}
-                className="bg-pink-500 text-white px-5 py-2 rounded-lg hover:bg-pink-600"
+                className="rounded-xl bg-[#896a32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#725522]"
               >
                 Continue Shopping
               </button>
-
             </div>
           ) : (
-
             /* CART ITEMS */
-
             cart.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between items-center border-b py-4"
+                className="flex items-center justify-between gap-4 border-b border-[#e8dfd0] py-5"
               >
-
-                <div>
-
-                  <h3 className="font-semibold">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-[#30204b]">
                     {item.name}
                   </h3>
 
-                  <p className="text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-[#81745f]">
                     Quantity: {item.quantity}
                   </p>
 
-                  <p className="text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-[#81745f]">
                     Price: ₹{item.price.toFixed(2)}
                   </p>
-
                 </div>
 
-                <p className="font-semibold">
-                  ₹
-                  {(item.price * item.quantity).toFixed(2)}
+                <p className="whitespace-nowrap font-semibold text-[#896a32]">
+                  ₹{(item.price * item.quantity).toFixed(2)}
                 </p>
-
               </div>
             ))
           )}
 
-          {/* ==================================
-              TOTAL
-          ================================== */}
+          {/* TOTAL */}
+          <div className="mt-7 flex items-center justify-between border-t border-[#e2d7c4] pt-5 text-lg font-bold">
+            <span>Total Amount</span>
 
-          <div className="flex justify-between mt-6 text-lg font-bold">
-
-            <span>
-              Total Amount
-            </span>
-
-            <span className="text-pink-600">
+            <span className="text-xl text-[#896a32]">
               ₹{totalAmount.toFixed(2)}
             </span>
-
           </div>
 
-          {/* ==================================
-              PLACE ORDER BUTTON
-          ================================== */}
-
+          {/* PLACE ORDER BUTTON */}
           <button
             type="submit"
             form="checkout-form"
@@ -619,13 +479,14 @@ function Checkout() {
               cart.length === 0 ||
               !!success
             }
-            className="w-full bg-pink-500 text-white py-3 rounded-lg mt-6 font-semibold hover:bg-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="mt-7 w-full rounded-xl bg-[#896a32] py-4 font-semibold tracking-wide text-white shadow-md transition duration-300 hover:-translate-y-0.5 hover:bg-[#725522] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading
-              ? "Placing Order..."
-              : "Place Order"}
+            {loading ? "Placing Order..." : "Place Order"}
           </button>
 
+          <p className="mt-4 text-center text-xs text-[#948873]">
+            Thank you for shopping with Cosmetopia ♡
+          </p>
         </div>
       </div>
     </div>

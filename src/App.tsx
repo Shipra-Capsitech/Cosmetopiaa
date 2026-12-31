@@ -17,6 +17,7 @@ import Face from "./component/Face";
 import Hair from "./component/Hair";
 import Fragrance from "./component/Fragrance";
 import Everyday from "./component/Everyday";
+import ForgetPassword from "./component/ForgetPassword";
 
 import User from "./Users/User";
 import UserProfile from "./Users/UserProfile";
@@ -24,7 +25,7 @@ import Products from "./Users/Productss";
 import Checkout from "./component/checkout";
 
 import { AuthProvider } from "./context/AuthContext";
-import   ProtectedRoute from "./component/ProtectedRoute";
+import ProtectedRoute from "./component/ProtectedRoute";
 import OtpVerification from "./component/OtpVerification";
 
 function App() {
@@ -41,6 +42,7 @@ function App() {
           <Route path="/Service" element={<Service />} />
           <Route path="/Contact" element={<Contact />} />
           <Route path="/OtpVerification" element={<OtpVerification />} />
+          <Route path="/forgetpassword" element={<ForgetPassword />} />
 
           {/* PUBLIC PRODUCT CATEGORIES */}
           <Route path="/Lips" element={<Lips />} />

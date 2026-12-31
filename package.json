@@ -16,6 +16,7 @@
     "@mui/x-charts": "^9.14.0",
     "@reduxjs/toolkit": "^2.16.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-query": "^5.108.9",
     "antd": "^6.6.5",
     "axios": "^1.20.0",
     "lucide-react": "^1.48.0",
